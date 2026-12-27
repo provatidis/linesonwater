@@ -7,6 +7,8 @@ import { drawSky, drawSea, drawLine, drawNote, lightPlace, lineAt } from './scen
 import * as sound from './sound.mjs';
 
 const $ = id => document.getElementById(id);
+// A browser may still hold a copy of the page from its trial address, which has since moved.
+if (!$('earlier')) location.replace('../');
 const stage = $('water');
 const canvas = $('scene');
 const paint = canvas.getContext('2d');
@@ -32,6 +34,12 @@ function save() {
 let lines = [];
 function readSea() { try { lines = readLines(localStorage.getItem(SEA)); } catch { lines = []; } }
 readSea();
+// The timer that was the first page before keeps notes and sessions that this one has no place for.
+// Whoever has any finds the way back at the foot of the page.
+const earlier = read('in-flow-v3') ?? read('in-flow-v2');
+const underway = Boolean(earlier?.phase) && earlier.phase !== 'setup';
+const hasEarlier = underway || ['intention', 'firstStep', 'nextStep'].some(note => typeof earlier?.[note] === 'string' && earlier[note].trim());
+
 const shared = () => lines.filter(line => othersIn(line) > 0);
 function writeSea(change) {
   const all = read(SEA);
@@ -103,8 +111,8 @@ function moment() {
     case 'told': return { words: `It was ${lengthText(told.real)}`, hint: feltText(told.felt, told.real), go: ['Leave it on the water', () => leave()] };
     case 'together': {
       const all = shared();
-      if (chosen) { const [words, hint] = memoryOf(chosen, Date.now()); return { words, hint, go: ['Make a sit', () => visit('../sit/')], other: ['Sit for someone', () => visit('../sit/#for')] }; }
-      return { words: 'Sit together', hint: all.length ? 'These people sat with you. Touch a line to remember when.' : 'At the same time or days apart, each from your own place. One link is all it takes.', go: ['Make a sit', () => visit('../sit/')], other: ['Sit for someone', () => visit('../sit/#for')] };
+      if (chosen) { const [words, hint] = memoryOf(chosen, Date.now()); return { words, hint, go: ['Make a sit', () => visit('sit/')], other: ['Sit for someone', () => visit('sit/#for')] }; }
+      return { words: 'Sit together', hint: all.length ? 'These people sat with you. Touch a line to remember when.' : 'At the same time or days apart, each from your own place. One link is all it takes.', go: ['Make a sit', () => visit('sit/')], other: ['Sit for someone', () => visit('sit/#for')] };
     }
     default: {
       if (!lines.length) return { words: 'Your sea', hint: 'Still water. Each time you stay will leave a line.' };
@@ -123,7 +131,7 @@ function put(element, text) { if (element.textContent !== text) element.textCont
 function tell() {
   const here = view();
   now = moment();
-  stage.className = ['ready', here, known && 'known', peek && 'peek', now.mute && 'mute', (lines.length || place !== 'here') && 'open'].filter(Boolean).join(' ');
+  stage.className = ['ready', here, known && 'known', peek && 'peek', now.mute && 'mute'].filter(Boolean).join(' ');
   put($('words'), now.words);
   const saying = Date.now() < lit && !['staying', 'paused'].includes(here);
   put($('hint'), saying ? light === 'night' ? 'It stays night here. Touch the moon to follow the sky again.' : light === 'day' ? 'It stays day here. Touch the sun to follow the sky again.' : 'The light follows the sky outside again.' : now.hint);
@@ -138,6 +146,10 @@ function tell() {
   for (const [id, act] of [['go', now.go], ['other', now.other]]) { $(id).hidden = !act; put($(id), act?.[0] ?? ''); }
   $('light').setAttribute('aria-pressed', String(Boolean(lent ?? light)));
   $('light').setAttribute('aria-label', lent ? 'Let the light come back' : light && !resting() ? 'Let the light follow the sky again' : hour >= 6 && hour < 18.6 ? 'Make it night here' : 'Make it day here');
+  // The sea is there once something lies in it.
+  $('places').lastElementChild.hidden = !lines.length && place !== 'lines';
+  $('earlier').hidden = !hasEarlier;
+  put($('earlier'), underway ? 'Your earlier session' : 'Earlier timer');
   for (const button of $('places').children) button.setAttribute('aria-pressed', String(button.dataset.to === place));
 
   const range = $('length');

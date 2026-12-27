@@ -93,26 +93,33 @@ for (const area of [{ width: 390, horizon: 156, near: 490, edge: 24 }, { width: 
 }
 
 // Without the internet everything the page needs has to be there, so the list may not fall behind.
-const base = new URL('../dist/water/', import.meta.url);
+const base = new URL('../dist/', import.meta.url);
 const read = path => readFileSync(new URL(path, base), 'utf8');
 const needed = new Set(['./']);
 const follow = path => {
   if (needed.has(path)) return;
   needed.add(path);
-  for (const [, to] of read(path).matchAll(/from '([^']+)'/g)) follow(new URL(to, new URL(path, 'http://x/water/')).pathname.replace('/water/', '').replace(/^\//, '../'));
+  for (const [, to] of read(path).matchAll(/from '([^']+)'/g)) follow(new URL(to, new URL(path, 'http://x/')).pathname.slice(1));
 };
 const html = read('index.html');
-follow('water.mjs');
-for (const [, path] of html.matchAll(/(?:href|src)="([\w.-]+)"/g)) needed.add(path);
-for (const [, path] of css.matchAll(/url\(([^)]+)\)/g)) needed.add(path);
+follow('water/water.mjs');
+for (const [, path] of html.matchAll(/(?:href|src)="([\w./-]+\.\w+)"/g)) needed.add(path);
+for (const [, path] of css.matchAll(/url\(([^)]+)\)/g)) needed.add(`water/${path}`);
 for (const { src } of JSON.parse(read('manifest.webmanifest')).icons) needed.add(src);
 const kept = [...read('sw.js').match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(([, path]) => path);
 assert.deepEqual([...kept].sort(), [...needed].sort());
 for (const path of kept) assert.ok(existsSync(new URL(path, base)), path);
 
 // The page asks nobody else for anything, and finds every part of itself.
-for (const path of kept.filter(name => /\.(mjs|css)$/.test(name) && !name.startsWith('../')).concat('index.html', 'sw.js')) assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(read(path)), `${path} reaches outside`);
+const home = '<a href="https://provatidis.com/">';
+assert.ok(html.includes(home), 'The foot of the page leads back to provatidis.com');
+for (const path of kept.filter(name => /^water\/.*\.(mjs|css)$/.test(name)).concat('index.html', 'sw.js')) assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(read(path).replace(home, '')), `${path} reaches outside`);
 const ids = new Set([...html.matchAll(/ id="(\w+)"/g)].map(([, id]) => id));
-for (const [, id] of read('water.mjs').matchAll(/\$\('(\w+)'\)/g)) assert.ok(ids.has(id), `#${id}`);
+for (const [, id] of read('water/water.mjs').matchAll(/\$\('(\w+)'\)/g)) assert.ok(ids.has(id), `#${id}`);
+
+// It is the first page, and every page beside it leads back to it.
+assert.ok(!html.includes('noindex'));
+for (const page of ['timer', 'sit', 'sea']) assert.match(read(`${page}/index.html`), /href="\.\.\/"/, `${page} leads back`);
+for (const [, to] of (html + read('water/water.mjs')).matchAll(/(?:href="|visit\(')((?:timer|sit)\/)/g)) assert.ok(existsSync(new URL(`${to}index.html`, base)), to);
 
 console.log('Water checks passed.');

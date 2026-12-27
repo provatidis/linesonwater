@@ -19,7 +19,7 @@ export function receive({ startsAt, dawn, minutes, people }) {
   $('make').hidden = true;
   $('water').hidden = false;
   $('controls').hidden = false;
-  document.title = 'in flow — For you';
+  document.title = 'For you — Lines on Water';
   write('heading', `${together}.`);
   write('detail', `${length} of silence, ${dawn ? 'around the dawn of' : 'on'} ${day}. The bright line is you.`);
   show('gift');

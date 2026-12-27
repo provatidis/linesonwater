@@ -6,7 +6,7 @@ import { voices } from '../dist/sit/bell.mjs';
 
 // Exercise the shipped app against its real HTML IDs and event handlers.
 // This DOM harness does not replace visual or device testing.
-const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../dist/timer/index.html', import.meta.url), 'utf8');
 const read = name => readFileSync(new URL(`../dist/${name}`, import.meta.url), 'utf8');
 const source = (read('waves.mjs') + read('sit/bell.mjs') + read('sit/hum.mjs')).replace(/^export /gm, '') + read('app.mjs').replace(/^import[\s\S]*?from '\.\/timer\.mjs';\nimport .* from '\.\/waves\.mjs';\nimport .* from '\.\/sit\/bell\.mjs';\nimport .* from '\.\/sit\/hum\.mjs';/, '');
 
@@ -282,7 +282,7 @@ const sea = () => JSON.parse(ui.storage()['in-flow-sea'] ?? '[]');
 const finishNow = async () => { await ui.get('finish').emit('click'); await ui.get('confirm-finish').emit('click'); };
 ui = app({ 'in-flow-v3': JSON.stringify({ ...timer.freshState(), minutes: 15, intention: 'A private matter' }) });
 assert.equal(ui.get('sea-link').hidden, true, 'An empty sea is not offered');
-assert.match(html, /<a class="door" href="sit\/">/, 'The way to sit together is always there');
+assert.match(html, /<a class="door" href="\.\.\/sit\/">/, 'The way to sit together is always there');
 await ui.get('session-form').emit('submit');
 ui.tick(59000);
 await finishNow();

@@ -46,7 +46,7 @@ main {
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
-  grid-template-rows: auto minmax(220px, 1fr) auto;
+  grid-template-rows: auto minmax(220px, 1fr) auto auto;
   overflow: hidden;
   opacity: 0;
   user-select: none;
@@ -75,7 +75,7 @@ main > #light { position: absolute; width: 72px; height: 72px; margin: -36px; bo
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding: 0 max(5vw, 20px) calc(12px + env(safe-area-inset-bottom));
+  padding: 0 max(5vw, 20px);
   text-align: center;
 }
 .say { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; }
@@ -106,9 +106,22 @@ h2 {
 .plain { padding: 12px 22px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--light) 60%, transparent); }
 
 #places { display: flex; gap: 6px; visibility: hidden; }
-.open:is(.here, .together, .lines) #places { visibility: visible; }
+:is(.here, .together, .lines) #places { visibility: visible; }
 #places button { position: relative; min-height: 48px; padding: 8px 16px 14px; }
 #places [aria-pressed=true]::after { content: ""; position: absolute; inset: auto 16px 7px; height: 3px; border-radius: 3px; background: var(--light); }
+
+footer {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  padding: 0 max(5vw, 20px) calc(4px + env(safe-area-inset-bottom));
+  color: var(--soft);
+  font-size: .875rem;
+  visibility: hidden;
+}
+:is(.here, .together, .lines) footer { visibility: visible; }
+footer a { display: flex; align-items: center; gap: .35em; min-height: 44px; color: inherit; text-decoration: none; }
+footer a:hover { color: var(--ink); }
 
 @media (max-width: 370px) {
   #go { padding: 12px 26px; }
@@ -141,7 +154,8 @@ main:has(noscript .without) { opacity: 1; }
 
 /* On its side, a phone has hardly any height: the words move beside the water's edge. */
 @media (max-height: 520px) and (orientation: landscape) {
-  main { grid-template-rows: auto minmax(150px, 1fr) auto; }
+  main { grid-template-rows: auto minmax(140px, 1fr) auto auto; }
+  footer { justify-content: start; }
   #low { grid-template-columns: 1fr auto; justify-items: start; text-align: left; gap: 2px 24px; align-items: center; }
   .hint { min-height: 52px; max-width: 60ch; }
   .say, .acts { justify-content: start; }

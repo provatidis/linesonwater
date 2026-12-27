@@ -1,83 +1,35 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>in flow — Make space for your attention.</title>
-<meta name="description" content="A quiet companion for writing, study, and time to yourself. Begin with a small step, stay as long as you need, and leave a place to pick up next time.">
-<script>
-(()=>{let t;try{t=localStorage.getItem('next-thirty-theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})();
-</script>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232843ef'/%3E%3Cg fill='none' stroke='white' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M13 25C29 13 35 37 51 25M13 38C27 27 34 48 47 38'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css">
-<script type="module" src="app.mjs"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c2a31">
+<title>Lines on Water</title>
+<meta name="description" content="Draw a line on the water and stay that long, to sit, to read, to work. Silence, then a soft bell. Alone, or together with others who are far away.">
+<link rel="icon" type="image/svg+xml" href="water/icon.svg">
+<link rel="apple-touch-icon" href="water/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="water/letters-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="water/water.css">
+<script type="module" src="water/water.mjs"></script>
 </head>
 <body>
+<main id="water">
+<canvas id="scene" aria-hidden="true"></canvas>
 <header>
-<div class="brand" aria-label="in flow"><svg viewBox="0 0 58 38" aria-hidden="true"><path d="M5 12C23-2 31 27 53 12M5 27C22 13 31 40 49 27"/></svg><span>in flow</span></div>
-<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Dark mode</span></button>
+<h1><svg viewBox="0 0 54 30" aria-hidden="true"><path d="M3 9q5-7 10 0t10 0t10 0"/><path d="M3 22q5-7 10 0t10 0t10 0t10 0t8-2"/></svg>Lines on Water</h1>
 </header>
-<main>
-<section id="setup" aria-labelledby="setup-title">
-<div class="intro"><h1 id="setup-title" tabindex="-1">Make space for<br>your attention.</h1><p>Begin with a small step. Pick up where you left off.</p></div>
-<form id="session-form" novalidate>
-<div class="setup-card">
-<div class="intention-side">
-<label for="intention" class="field-title">What are you making time for? <span class="optional">Optional</span></label>
-<input id="intention" class="line-input" type="text" placeholder="Writing a chapter, studying, sitting quietly…" maxlength="160" autocomplete="off">
-<div id="return-note" class="return-note" hidden><p class="note-label">Pick up where you left off</p><p id="return-step" class="return-step"></p><button id="edit-start" type="button" class="text-button">Edit starting point</button></div>
-<details id="starting-help"><summary>Help me get started <span aria-hidden="true">+</span></summary><div class="help-content"><label for="first-step">Where will you begin? <span class="optional">Optional</span></label><p>Choose a starting point that feels within reach.</p><input id="first-step" type="text" maxlength="160" placeholder="Write the opening paragraph…" autocomplete="off"><p class="example">Or settle into your usual meditation practice.</p></div></details>
-<p class="prepare">Put aside what can wait.</p>
-</div>
-<div class="duration-side">
-<fieldset><legend class="field-title">How much time would you like?</legend><div class="duration-options" id="duration-options">
-<button type="button" data-minutes="15" aria-pressed="false">15 <span>min</span></button><button type="button" data-minutes="25" aria-pressed="true">25 <span>min</span></button><button type="button" data-minutes="45" aria-pressed="false">45 <span>min</span></button><button type="button" data-minutes="60" aria-pressed="false">1 <span>hour</span></button><button type="button" data-minutes="120" aria-pressed="false">2 <span>hours</span></button><button type="button" id="custom-toggle" aria-pressed="false" aria-expanded="false" aria-controls="custom-field">Custom</button>
-</div><div id="custom-field" class="custom-field" hidden><label for="custom-minutes">Minutes</label><input id="custom-minutes" type="number" inputmode="numeric" min="1" max="1440" step="1" value="30" aria-describedby="duration-error"><span id="duration-error" class="error" role="alert"></span></div></fieldset>
-<button type="button" id="open-toggle" class="open-option" aria-pressed="false">Open ended <span>Finish whenever you're ready</span></button>
-<details id="timed-settings" class="ending-settings"><summary>When time is up <span aria-hidden="true">+</span></summary>
-<div class="sound-setting"><label for="chime"><input type="checkbox" id="chime"><span class="switch" aria-hidden="true"></span><span>Gentle bell at the end</span></label><button type="button" id="preview-chime" class="text-button">Listen</button></div>
-<label class="soft-ending" for="soft-ending"><input id="soft-ending" type="checkbox" checked><span>Keep going when time is up</span></label>
-<p class="ending-note" id="ending-note">Your time is a gentle marker. Finish when you're ready.</p>
-<p id="sound-note" class="sound-note" hidden role="status"></p>
-</details>
-<button type="submit" class="primary" id="begin">Begin</button>
-</div>
-</div>
-</form>
-<nav class="doors" aria-label="More places">
-<a class="door" href="sit/"><svg viewBox="0 0 58 38" aria-hidden="true"><path d="M7 7q11-8 22 0t22 0M7 19q11-8 22 0t22 0M7 31q11-8 22 0t22 0"/></svg><span>Sit together</span></a>
-<a id="sea-link" class="door" href="sea/" hidden><svg viewBox="0 0 58 38" aria-hidden="true"><path d="M5 12C23-2 31 27 53 12M5 27C22 13 31 40 49 27"/></svg><span>Your sea</span></a>
-</nav>
+<button id="light" type="button" aria-pressed="false" aria-label="Change the light"></button>
+<div id="draw"><input id="length" type="range" min="0" max="24" step="1" aria-label="How long to stay"></div>
+<section id="low" aria-label="Your time">
+<div class="say"><button id="less" class="step" type="button" aria-label="A little shorter">−</button><h2 id="words" aria-live="polite"></h2><button id="more" class="step" type="button" aria-label="A little longer">+</button></div>
+<div class="hint"><p id="hint"></p><p id="choices"><button id="under" type="button"></button><span id="then"></span><button id="ending" type="button"></button>.</p></div>
+<div class="acts"><button id="go" type="button"></button><button id="other" class="plain" type="button"></button></div>
+<nav id="places" aria-label="Places"><button type="button" data-to="here">Alone</button><button type="button" data-to="together">Together</button><button type="button" data-to="lines">Your sea</button></nav>
+<button id="look" type="button">Show how long is left</button>
 </section>
-<section id="session" class="session" aria-labelledby="session-title" hidden>
-<div class="session-top"><p class="session-label" id="session-label">Your time</p><h1 id="session-title" tabindex="-1">Time for yourself.</h1><p id="session-start" class="session-start" hidden></p></div>
-<div class="time-space">
-<div id="timer-face" class="timer-face"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="46"/><circle class="progress" id="progress" cx="50" cy="50" r="46"/></svg><div><div id="clock" class="digits" role="timer" aria-label="Time remaining">25:00</div><p id="clock-label" class="clock-label">Remaining</p></div></div>
-<div id="quiet-face" class="quiet-face" hidden><svg viewBox="0 0 300 130" aria-hidden="true"><path id="upper-wave"/><path id="lower-wave"/></svg><p id="quiet-label">Your time is held.</p></div>
-</div>
-<div class="session-controls"><button id="hide-time" class="text-button" type="button" aria-pressed="false">Hide time</button><div class="action-row" id="session-actions"><button id="pause" type="button" class="primary session-primary">Pause</button><button id="finish" type="button" class="secondary" aria-controls="finish-question">Finish</button></div>
-<div id="finish-question" class="inline-confirmation" role="group" aria-labelledby="finish-question-title" hidden><p id="finish-question-title">Ready to finish?</p><div class="next-step-field"><label for="next-step">Where would you like to pick up? <span class="optional">Optional</span></label><input id="next-step" type="text" maxlength="160" placeholder="Draft the next paragraph…" autocomplete="off" aria-describedby="next-step-help"><p id="next-step-help">Leave a small starting point for your next visit.</p></div><div class="action-row"><button id="keep-session" type="button" class="secondary">Keep going</button><button id="confirm-finish" type="button" class="primary">Finish session</button></div></div>
-<button id="enable-chime" class="text-button" type="button" hidden>Enable the bell</button><p id="session-message" class="session-message" role="status" hidden></p></div>
-</section>
-<section id="complete" class="complete" aria-labelledby="complete-title" hidden>
-<svg class="complete-mark" viewBox="0 0 58 38" aria-hidden="true"><path d="M5 12C23-2 31 27 53 12M5 27C22 13 31 40 49 27"/></svg>
-<h1 id="complete-title" tabindex="-1">Your time is complete.</h1><p id="complete-intention" class="complete-intention"></p>
-<div class="next-step-field complete-next-step"><label for="complete-next-step">Where would you like to pick up? <span class="optional">Optional</span></label><input id="complete-next-step" type="text" maxlength="160" placeholder="Open the next section…" autocomplete="off" aria-describedby="complete-step-help"><p id="complete-step-help">Leave a small starting point for your next visit.</p></div>
-<div class="action-row"><button type="button" id="complete-finish" class="primary">Finish</button><button type="button" id="continue" class="secondary" aria-describedby="continue-note">Continue</button></div><p id="continue-note" class="continue-note">Another 25 minutes, with the same intention.</p>
-</section>
-<section id="returning" class="complete returning" aria-labelledby="felt-title" hidden>
-<svg class="felt-waves" viewBox="0 0 480 92" aria-hidden="true"><path id="felt-wave" pathLength="1" d="M4 26q29.5-24 59 0t59 0t59 0t59 0t59 0t59 0t59 0t59 0"/><path id="clock-wave" pathLength="1" d="M4 66q29.5-24 59 0t59 0t59 0t59 0t59 0t59 0t59 0t59 0"/></svg>
-<h1 id="felt-title" tabindex="-1">How long did that feel?</h1><p id="felt-detail" class="felt-detail">Go with your first guess.</p>
-<form id="felt-form" class="felt-form" novalidate>
-<div class="felt-row"><label for="felt">It felt like</label><output id="felt-text" for="felt">Slide to answer</output></div>
-<input id="felt" type="range" min="0" max="34" step="1" value="0" autocomplete="off" aria-valuetext="Not answered yet">
-<button type="submit" id="felt-answer" class="primary" disabled>That's how it felt</button>
-<button type="button" id="felt-skip" class="text-button">Skip</button>
-</form>
-<button type="button" id="felt-done" class="primary" hidden>Done</button>
-</section>
-<p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+<footer><a href="https://provatidis.com/"><span aria-hidden="true">← </span>provatidis.com</a><a id="earlier" href="timer/" hidden>Earlier timer</a></footer>
+<noscript><p class="without">The water here is drawn with JavaScript, which is switched off in this browser.</p></noscript>
 </main>
-<footer><span id="storage-note">Saved in this browser, just for you.</span><a class="home-link" href="https://provatidis.com/" aria-label="Back to provatidis.com"><span aria-hidden="true">←</span><span>provatidis.com</span></a></footer>
 </body>
 </html>

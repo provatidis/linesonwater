@@ -1,28 +1,22 @@
-# in flow
+# Lines on Water
 
-**in flow** is a quiet companion for solo writing and study, with room for meditation or time to yourself. Begin with a small step, stay with it, and leave a place to pick up next time.
+**Lines on Water** is a quiet place to sit, to read or to work. Draw a line on the water, and stay as long as the line is. Silence or the sea keeps you company, and a soft bell ends it. Afterwards your line stays on the water. It grew out of **in flow**, a timer for solo writing and study, which is still here.
 
 [Use the public app](https://provatidis.com/inflow/)
 
-## Features
+## The first page
 
-- Optional intention and help choosing a starting point
-- 15, 25, and 45 minute presets, one and two hours, and custom durations
-- Open-ended sessions that count time spent until you choose to finish
-- A gentle time marker that keeps your session open, with an optional firm ending
-- A quiet session view with pause, resume, and a hideable clock
-- With the clock hidden, water keeps the time: two restless lines slowly settle, until at your chosen time they lie together as the app's own mark. In an open-ended session they only grow calmer the longer you stay
-- After a session with the clock hidden, one question: how long did that feel? Only then does it tell you how long it was
-- Your sea: every session of a minute or more leaves a line on the water, with no totals or streaks. The latest is nearest and older ones recede towards the horizon, without gaps for days away. Touch a line to remember it, let one or all of them go, or save the sea as a picture. Every saved picture carries the app's address, small, at its foot
-- An optional bell that sounds once at your chosen time, the same bell that begins a sit
-- An optional next-time note, brought back as your starting point for the same activity
-- Light and dark themes
-- Browser-local saving for preferences and session recovery
-- Confirmations and messages inside the page, without browser popups
+- Draw a line to choose your time, up to an hour across the screen, or past its edge to stay as long as you like. Buttons and the keyboard do the same
+- Silence or the sound of the sea, and a soft bell or none. The words that say so are the settings
+- While you stay, the line settles. A touch on the water shows how long is left, with a pause beside it
+- Afterwards one question: how long did that feel? Only once you have answered, or skipped it, comes the time it was
+- Your sea: every stay of a minute or more leaves a line, with no totals or streaks. Touch a line to remember it, let it go, or keep a picture of the sea
+- The colours follow the hour. The sun rises and sets with the real one, and the moon has tonight's shape
+- It opens without the internet after the first visit, and keeps everything in the browser, just for you
 
 ## Sit together
 
-`dist/sit/` is a page for meditating with others, each in their own home. The app links to it below the Begin button, and it is published at https://provatidis.com/inflow/sit/.
+`dist/sit/` is a page for meditating with others, each in their own home. The first page leads to it under Together, and it is published at https://provatidis.com/inflow/sit/.
 
 Someone chooses a length and a start and shares the link, which holds the whole sit. Each person is one line on the water and one tone in the bell that begins it. The screen goes dark, a quiet sea stands for everyone present, and the silence after it is the end. In Chrome on Android the phone itself may go to sleep once the sit has begun, and the others still sense whoever is behind it; elsewhere, and in a sit at dawn, the page keeps the screen on. Anyone who prefers silence can choose only the bell, before the sit or by touching the dark screen during it; the same bell then comes back softly to end their sit. Then each person says how long it felt, may leave one word, and can keep the sit as a picture.
 
@@ -32,7 +26,7 @@ The link stays open afterwards. Someone who comes later finds the lines of every
 
 A sit can also follow the dawn. Its link then holds a morning rather than a time, and everyone sits at their own sunrise, so the sit travels around the world with the light. When it reaches you, the lines of those it reached before you are already on the water. The page works out the sunrise itself, first from the browser's time zone and, if you ask, from your exact location. The location is used once, on the page, and is never sent or kept; the browser only remembers the time of that sunrise. Where the sun does not rise that day the sit begins when it comes closest, and where it never sets, when it is lowest. The relay cannot tell such a sit from any other.
 
-People sense each other through a small relay in `relay/`, a Cloudflare Worker with one Durable Object per sit. It knows which seats are taken and how long the sit felt from each, with no names, start times or lengths, and it never learns whom a sit is for. Words pass through without being kept. While someone's phone sleeps it holds their place for up to three hours, so that nobody seems to leave because their screen went dark. About two hours after the last person leaves, everything is forgotten but the lines themselves: for each, its place on the water, how long the sit felt, and the day. Each line is forgotten after 30 days. If the relay cannot be reached, the sit still begins and ends on time. Only this page uses the relay; the timer never does.
+People sense each other through a small relay in `relay/`, a Cloudflare Worker with one Durable Object per sit. It knows which seats are taken and how long the sit felt from each, with no names, start times or lengths, and it never learns whom a sit is for. Words pass through without being kept. While someone's phone sleeps it holds their place for up to three hours, so that nobody seems to leave because their screen went dark. About two hours after the last person leaves, everything is forgotten but the lines themselves: for each, its place on the water, how long the sit felt, and the day. Each line is forgotten after 30 days. If the relay cannot be reached, the sit still begins and ends on time. Only this page uses the relay; the first page and the timer never do.
 
 To try it locally, run the site as below and the relay beside it:
 
@@ -79,43 +73,57 @@ node --check dist/timer.mjs
 node --check dist/waves.mjs
 node --check dist/sea/sea.mjs
 node --check dist/water/water.mjs
-node --check dist/water/sw.js
+node --check dist/sw.js
 ```
 
-The checks cover duration validation, timed and open-ended sessions, gentle and firm endings, felt time, precise pause/resume, alarm scheduling, next-time notes, session restoration, and migration from earlier versions. App checks use a small DOM harness against the shipped HTML and event handlers; device and visual testing are separate.
+The checks cover duration validation, timed and open-ended sessions, gentle and firm endings, felt time, precise pause/resume, alarm scheduling, next-time notes, session restoration, and migration from earlier versions. App checks use a small DOM harness against the timer's shipped HTML and event handlers; device and visual testing are separate.
 
 ## Project layout
 
-- `dist/index.html`: page structure and logo
-- `dist/styles.css`: responsive layouts and themes
-- `dist/app.mjs`: interactions, persistence, and the optional bell
-- `dist/timer.mjs`: timer state and duration logic
+- `dist/index.html`: the first page, whose parts are in `dist/water/` (see below)
+- `dist/sw.js`, `dist/manifest.webmanifest`: let the first page open without the internet and be added to a home screen
+- `dist/timer.mjs`: timer state and duration logic, used by the first page and by the timer
+- `dist/timer/index.html`: the timer, in flow
+- `dist/styles.css`: responsive layouts and themes of the timer, the sit and the sea page
+- `dist/app.mjs`: the timer's interactions, persistence, and optional bell
 - `dist/waves.mjs`: the water that keeps the time while the clock is hidden
-- `dist/sea/`: the page with a line for every past session
-- `dist/sit/hum.mjs`: a tone too low and quiet to hear, played while a bell is still to come in the timer, on the new first screen or in a sit, because phones put silent pages to sleep when the screen is dark
-- `dist/water/`: the new first screen, on trial under the name Lines on Water (see below)
+- `dist/sea/`: the timer's page with a line for every past session
+- `dist/sit/hum.mjs`: a tone too low and quiet to hear, played while a bell is still to come in the timer, on the first page or in a sit, because phones put silent pages to sleep when the screen is dark
 - `tests/timer.test.mjs`: timer behavior checks
 - `tests/waves.test.mjs`: checks of the water's shape
 - `tests/sea.test.mjs`: checks of the lines in the sea and their words
-- `tests/water.test.mjs`: checks of the new first screen: its hours, measures, words, and what it keeps for use without the internet
+- `tests/water.test.mjs`: checks of the first page: its hours, measures, words, and what it keeps for use without the internet
 - `tests/app.test.mjs`: app interaction and persistence checks
 - `.github/workflows/pages.yml`: checks and publishes the app on GitHub Pages
 
 `dist/` is the editable source as well as the published static site; it is intentionally committed.
 
-## The new first screen
+## The parts of the first page
 
-`dist/water/` is a new first screen on trial. Nothing links to it, and the rest of the app doesn't depend on it.
+They are in `dist/water/`.
 
 - `water.mjs`: every moment of a stay, its words, and what a touch does
 - `scene.mjs`: the sky, the water and the lines. The sun and the moon breathe slowly. A touch on them brings the night or the day; during a stay that happens without words and lasts until the stay is over.
 - `hours.mjs`: the colours of the day. The sun rises and sets with the real one, worked out from the browser's time zone, and the moon has tonight's shape. Location is never asked for.
 - `measure.mjs`: how long a drawn line is, and how lengths are said
 - `sound.mjs`: the bell and the sea
-- `sw.js`: keeps the page's own files in the browser, so that it opens without the internet. It asks for the newest version first.
+- `index.html`, `sw.js`: what is left of the page's trial address. They send visitors to the first page and take back what the trial kept for opening without the internet.
 - `letters-*.woff2`: the Commissioner typeface, under the SIL Open Font License in `letters-license.txt`
 
-It uses the timer, the bell and the sea of the app. A stay leaves its line in the same sea as every other session. Its own choices are kept in this browser under `in-flow-water`.
+The first page uses the timer's logic, the sit's bell and sea, and leaves its lines in the same sea as every other session. Its own choices are kept in this browser under `in-flow-water`. `dist/sw.js` keeps the page's own files, asks for the newest version first, and leaves the other pages alone.
+
+## The timer
+
+**in flow** is at https://provatidis.com/inflow/timer/. It was the first page until December 2026. People who have notes or a session there find the way to it at the foot of the first page.
+
+- Optional intention and help choosing a starting point
+- 15, 25, and 45 minute presets, one and two hours, custom durations, and open-ended sessions
+- A gentle time marker that keeps your session open, with an optional firm ending
+- A quiet session view with pause, resume, and a hideable clock. With the clock hidden, two restless lines slowly settle, until at your chosen time they lie together as in flow's mark, and afterwards comes the question of how long it felt
+- An optional bell that sounds once at your chosen time, the same bell that begins a sit
+- An optional next-time note, brought back as your starting point for the same activity
+- Light and dark themes, saving in the browser, and confirmations inside the page
+- Its own page for the sea, where one or all of the lines can be let go
 
 ## Publishing
 

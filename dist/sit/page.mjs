@@ -47,13 +47,13 @@ export function float(water, seat, word, across = water.acrossOf(seat)) {
 export function remind({ id, startsAt, minutes, title, url }) {
   const moment = time => new Date(time).toISOString().replace(/[-:]|\.\d+/g, '');
   const plain = text => text.replace(/[\\;,]/g, '\\$&');
-  const entry = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//in flow//Sit together//EN', 'BEGIN:VEVENT', `UID:${id}@in-flow`,
+  const entry = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lines on Water//Sit together//EN', 'BEGIN:VEVENT', `UID:${id}@in-flow`,
     `DTSTAMP:${moment(Date.now())}`, `DTSTART:${moment(startsAt)}`, `DTEND:${moment(startsAt + minutes * 60000)}`,
     `SUMMARY:${plain(title)}`, `DESCRIPTION:${plain(url)}`, `URL:${url}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT10M', `DESCRIPTION:${plain(title)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   // The format allows no line longer than 75 bytes; a line that begins with a space goes on from the last.
   const text = entry.map(line => line.match(/.{1,24}/gu).join('\r\n ')).join('\r\n') + '\r\n';
-  download(new Blob([text], { type: 'text/calendar' }), 'in-flow.ics');
+  download(new Blob([text], { type: 'text/calendar' }), 'lines-on-water.ics');
 }
 
 function download(blob, name) {
@@ -85,7 +85,7 @@ export function savePicture(card, startsAt, ink = '#6f7b98') {
   context.font = `${Math.round(card.width * .0215)}px Arial, Helvetica, sans-serif`;
   context.fillText('provatidis.com/inflow', card.width / 2, card.height - card.width * .034);
   card.toBlob(async blob => {
-    const file = new File([blob], `in-flow-${new Date(startsAt).toISOString().slice(0, 10)}.png`, { type: 'image/png' });
+    const file = new File([blob], `lines-on-water-${new Date(startsAt).toISOString().slice(0, 10)}.png`, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
       try { await navigator.share({ files: [file] }); return; } catch (error) { if (error.name === 'AbortError') return; }
     }

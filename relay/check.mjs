@@ -1,6 +1,6 @@
 // Walks several people through one sit on a running relay:
 //   node relay/check.mjs ws://localhost:8787 http://localhost:8765
-//   node relay/check.mjs wss://in-flow-relay.provatidis.workers.dev https://provatidis.com
+//   node relay/check.mjs wss://in-flow-relay.provatidis.workers.dev https://linesonwater.com
 import assert from 'node:assert/strict';
 import { makeSit } from '../dist/sit/link.mjs';
 

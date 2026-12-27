@@ -2,7 +2,7 @@
 
 **Lines on Water** is a quiet place to sit, to read or to work. Draw a line on the water, and stay as long as the line is. Silence or the sea keeps you company, and a soft bell ends it. The water is a river: it carries your line past you while you stay, the bell rings when all of it has gone by, and the river runs into your sea, where the line is kept. It grew out of **in flow**, a timer for solo writing and study, which is still here.
 
-[Use the public app](https://provatidis.com/inflow/)
+[Use the public app](https://linesonwater.com/)
 
 ## The first page
 
@@ -16,7 +16,7 @@
 
 ## Sit together
 
-`dist/sit/` is a page for meditating with others, each in their own home. The first page leads to it under Together, and it is published at https://provatidis.com/inflow/sit/. It lies on the same water, under the same sky: you draw how long the sit will be, the sun goes down when the bell rings and comes back when the sit is over, and afterwards you draw how long it felt. In a sit at dawn the sun rises slowly over everyone's lines.
+`dist/sit/` is a page for meditating with others, each in their own home. The first page leads to it under Together, and it is published at https://linesonwater.com/sit/. It lies on the same water, under the same sky: you draw how long the sit will be, the sun goes down when the bell rings and comes back when the sit is over, and afterwards you draw how long it felt. In a sit at dawn the sun rises slowly over everyone's lines.
 
 Someone chooses a length and a start and shares the link, which holds the whole sit. Each person is one line on the water and one tone in the bell that begins it. The screen goes dark while the river carries everyone's line past, and a touch shows how far they have gone. A quiet sea stands for everyone present, and the silence after it is the end. In Chrome on Android the phone itself may go to sleep once the sit has begun, and the others still sense whoever is behind it; elsewhere, and in a sit at dawn, the page keeps the screen on. Anyone who prefers silence can choose only the bell, before the sit or by touching the dark screen during it; the same bell then comes back softly to end their sit. Then each person says how long it felt, may leave one word, and can keep the sit as a picture.
 
@@ -116,7 +116,7 @@ The first page uses the timer's logic, the sit's bell and sea, and leaves its li
 
 ## The timer
 
-**in flow** is at https://provatidis.com/inflow/timer/. It was the first page until December 2026. People who have notes or a session there find the way to it at the foot of the first page.
+**in flow** is at https://linesonwater.com/timer/. It was the first page until December 2026. People who have notes or a session there find the way to it at the foot of the first page.
 
 - Optional intention and help choosing a starting point
 - 15, 25, and 45 minute presets, one and two hours, custom durations, and open-ended sessions
@@ -129,7 +129,7 @@ The first page uses the timer's logic, the sit's bell and sea, and leaves its li
 
 ## Publishing
 
-The `Publish GitHub Pages` workflow checks the timer and publishes `dist/` to https://provatidis.com/inflow/ whenever changes are pushed to `main`. It can also be run manually from the repository's Actions tab. No build step is needed.
+The `Publish GitHub Pages` workflow checks the timer and publishes `dist/` to https://linesonwater.com/ whenever changes are pushed to `main`. It can also be run manually from the repository's Actions tab. No build step is needed.
 
 ## Local data and sound
 

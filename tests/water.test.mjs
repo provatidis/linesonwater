@@ -142,7 +142,7 @@ assert.deepEqual([...kept].sort(), [...needed].sort());
 for (const path of kept) assert.ok(existsSync(new URL(path, base)), path);
 
 // The page asks nobody else for anything, and finds every part of itself.
-for (const path of kept.filter(name => /^water\/.*\.(mjs|css)$/.test(name)).concat('index.html', 'sw.js')) assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(read(path)), `${path} reaches outside`);
+for (const path of kept.filter(name => /^water\/.*\.(mjs|css)$/.test(name)).concat('index.html', 'sw.js')) assert.ok(!/https?:\/\/(?!www\.w3\.org|linesonwater\.com\/)/.test(read(path)), `${path} reaches outside`);
 const ids = new Set([...html.matchAll(/ id="(\w+)"/g)].map(([, id]) => id));
 for (const [, id] of read('water/water.mjs').matchAll(/\$\('(\w+)'\)/g)) assert.ok(ids.has(id), `#${id}`);
 
@@ -169,5 +169,16 @@ for (const path of ['sit/index.html', 'sit/sit.mjs', 'sit/gift.mjs', 'sit/sky.mj
     asked.set(name, version);
   }
 }
+
+// A shared link shows a picture and a few words. Whoever shares the first page shares its own
+// address, but a sit lies in the last part of its link, and nothing may offer another one instead.
+const ADDRESS = 'https://linesonwater.com/';
+for (const path of ['index.html', 'sit/index.html']) {
+  const picture = read(path).match(/property="og:image" content="([^"]+)"/)[1];
+  assert.ok(picture.startsWith(ADDRESS) && existsSync(new URL(`../dist/${picture.slice(ADDRESS.length)}`, import.meta.url)), `${path} shows ${picture}`);
+}
+assert.ok(read('index.html').includes(`rel="canonical" href="${ADDRESS}"`));
+assert.ok(!/rel="canonical"|property="og:url"/.test(read('sit/index.html')), 'A sit is shared by its own link');
+assert.ok(read('sit/page.mjs').includes("'linesonwater.com'"), 'Pictures say where they come from');
 
 console.log('Water checks passed.');

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { leaveLight, takeLight, wayTo, dawnIsNear } from '../dist/water/light.mjs';
 import { coloursAt, brightness, skyHour, moonAge, moonlight } from '../dist/water/hours.mjs';
 import { OPEN, STEPS, stepOf, share, neat, drawnLength, drawnFelt, lengthText, spanOf, reach, feltText, memoryOf, whenText } from '../dist/water/measure.mjs';
 import { placeInSea, lineAt, breath, moonInWater } from '../dist/water/scene.mjs';
 import { carried } from '../dist/water/river.mjs';
-import { sunrise, noonNear, placeOf } from '../dist/sit/dawn.mjs';
+import { sunrise, noonNear, placeOf, dawnOn } from '../dist/sit/dawn.mjs';
 
 const MINUTE = 60000;
 const DAY = 1440 * MINUTE;
@@ -150,14 +151,17 @@ for (const [, id] of read('water/water.mjs').matchAll(/\$\('(\w+)'\)/g)) assert.
 assert.ok(!html.includes('noindex'));
 assert.match(read('sit/index.html'), /href="\.\.\/"/, 'The sit page leads back');
 
-// The sit page finds every part of itself too, and leads back to the places of the first page.
+// The sit page finds every part of itself too.
 const sitPage = read('sit/index.html');
 const sitParts = new Set([...sitPage.matchAll(/ id="([\w-]+)"/g)].map(([, id]) => id));
 for (const path of ['sit/sit.mjs', 'sit/gift.mjs', 'sit/page.mjs', 'sit/sky.mjs']) {
   for (const [, id] of read(path).matchAll(/(?:\$|write)\('([\w-]+)'/g)) assert.ok(sitParts.has(id), `${path} looks for #${id}`);
 }
 for (const [, path] of sitPage.matchAll(/(?:href|src)="([\w./-]+\.\w+)(?:\?\w+)?"/g)) assert.ok(existsSync(new URL(path, new URL('sit/', base))), path);
-for (const [, to] of sitPage.matchAll(/href="\.\.\/(#\w+)"/g)) assert.ok(read('water/water.mjs').includes(`'${to}'`), `${to} is a place on the first page`);
+// The first page offers both ways to sit together, and the sit page knows the one it is asked for.
+const ways = [...read('water/water.mjs').matchAll(/visit\('sit\/(#?\w*)'\)/g)].map(([, way]) => way);
+assert.deepEqual([...new Set(ways)].sort(), ['', '#dawn']);
+for (const way of [...ways.filter(Boolean), '#for']) assert.ok(read('sit/sit.mjs').includes(`location.hash === '${way}'`), `The sit page knows ${way}`);
 
 // A page that asked for one file under two addresses would run it twice, or mix an old copy with a new one.
 const asked = new Map();
@@ -196,6 +200,39 @@ assert.ok(read('sit/page.mjs').includes("'linesonwater.com'"), 'Pictures say whe
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
     'Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0',
   ]) assert.ok(!maySleep(other), other);
+}
+
+// The invitation for this dawn is there in the hour before sunrise, on every day of the year, and
+// only where the time zone says where that is.
+{
+  const minute = 60000;
+  for (const zone of ['Europe/Athens', 'America/New_York', 'Asia/Kolkata', 'Australia/Sydney', 'Pacific/Auckland']) {
+    for (let day = 0; day < 365; day += 9) {
+      const place = placeOf(zone, now);
+      const { time } = dawnOn(new Date(2026, 0, 1 + day, 12).toLocaleDateString('sv'), place);
+      const near = [-600, -90, -61, -59, -30, -6, -4, 1, 30, 600].filter(minutes => dawnIsNear(time + minutes * minute, place));
+      assert.deepEqual(near, [-59, -30, -6], `${zone} on day ${day}`);
+    }
+  }
+  for (let hour = 0; hour < 24; hour += .5) {
+    assert.ok(!dawnIsNear(now + hour * 3600000, { name: null, north: 0, east: 30 }), 'Nobody knows where this is');
+    assert.ok(!dawnIsNear(new Date(2026, 11, 21).getTime() + hour * 3600000, { name: 'Far north', north: 78, east: 15 }), 'The sun does not rise');
+  }
+}
+
+// The light goes along to the next page once, and takes the nearer way.
+{
+  const kept = new Map();
+  globalThis.sessionStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: key => kept.delete(key) };
+  assert.equal(takeLight(), null);
+  leaveLight(6.5, 'rgba(1,2,3,1)');
+  assert.equal(kept.get('in-flow-hue'), 'rgba(1,2,3,1)');
+  assert.equal(takeLight(), 6.5);
+  assert.equal(takeLight(), null);
+  for (const odd of ['', 'x', '24', '-1']) { kept.set('in-flow-hour', odd); assert.ok([null, 0].includes(takeLight()), odd); }
+  assert.equal(wayTo(6.5, 22), 8.5);
+  assert.equal(wayTo(22, 6.5), -8.5);
+  assert.equal(wayTo(12, 6.5), 5.5);
 }
 
 console.log('Water checks passed.');

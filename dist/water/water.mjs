@@ -5,6 +5,7 @@ import { coloursAt, css, skyHour, ownPlace, moonAge } from './hours.mjs';
 import { OPEN, STEPS, stepOf, share, drawnLength, drawnFelt, lengthText, minutesOf, spanOf, reach, feltText, memoryOf } from './measure.mjs';
 import { drawSky, drawSea, drawLine, drawNote, lightPlace, lineAt } from './scene.mjs';
 import { carried, drawBank, drawCurrent } from './river.mjs';
+import { leaveLight, takeLight, wayTo, dawnIsNear } from './light.mjs';
 import * as sound from './sound.mjs';
 
 const $ = id => document.getElementById(id);
@@ -48,9 +49,7 @@ function keepLine(line) {
 
 // Where you are
 
-// The sit page leads back to the place it was opened from.
-let place = { '#together': 'together', '#sea': 'lines' }[location.hash] ?? 'here';
-if (location.hash) history.replaceState(null, '', location.pathname);
+let place = 'here'; // or 'together', or 'lines' for your sea
 let told = null; // how long it was and how long it felt, once both are known
 let felt = null; // what has been drawn so far as an answer, in minutes
 let chosen = null; // the line being remembered
@@ -108,8 +107,8 @@ function moment() {
     case 'told': return { words: `It was ${lengthText(told.real)}`, hint: feltText(told.felt, told.real), go: ['Leave it on the water', () => leave()] };
     case 'together': {
       const all = shared();
-      if (chosen) { const [words, hint] = memoryOf(chosen, Date.now()); return { words, hint, go: ['Make a sit', () => visit('sit/')], other: ['Sit for someone', () => visit('sit/#for')] }; }
-      return { words: 'Sit together', hint: all.length ? 'These people sat with you. Touch a line to remember when.' : 'On one river, at the same time or days apart. One link is all it takes.', go: ['Make a sit', () => visit('sit/')], other: ['Sit for someone', () => visit('sit/#for')] };
+      const [words, hint] = chosen ? memoryOf(chosen, Date.now()) : ['Sit together', all.length ? 'These people sat with you. Touch a line to remember when.' : 'Everyone at home, on one river. One link is all it takes, even days apart.'];
+      return { words, hint, equal: true, go: ['At the same time', () => visit('sit/')], other: ['Each at sunrise', () => visit('sit/#dawn')] };
     }
     default: {
       if (!lines.length) return { words: 'Your sea', hint: 'The river runs into it. Each time you stay, your line ends up here.' };
@@ -128,7 +127,7 @@ function put(element, text) { if (element.textContent !== text) element.textCont
 function tell() {
   const here = view();
   now = moment();
-  stage.className = ['ready', here, known && 'known', peek && 'peek', now.mute && 'mute'].filter(Boolean).join(' ');
+  stage.className = ['ready', here, known && 'known', peek && 'peek', now.mute && 'mute', now.equal && 'equal'].filter(Boolean).join(' ');
   put($('words'), now.words);
   const saying = Date.now() < lit && !['staying', 'paused'].includes(here);
   put($('hint'), saying ? light === 'night' ? 'It stays night here. Touch the moon to follow the sky again.' : light === 'day' ? 'It stays day here. Touch the sun to follow the sky again.' : 'The light follows the sky outside again.' : now.hint);
@@ -143,9 +142,12 @@ function tell() {
   for (const [id, act] of [['go', now.go], ['other', now.other]]) { $(id).hidden = !act; put($(id), act?.[0] ?? ''); }
   $('light').setAttribute('aria-pressed', String(Boolean(lent ?? light)));
   $('light').setAttribute('aria-label', lent ? 'Let the light come back' : light && !resting() ? 'Let the light follow the sky again' : hour >= 6 && hour < 18.6 ? 'Make it night here' : 'Make it day here');
-  // The sea is there once something lies in it.
-  $('places').lastElementChild.hidden = !lines.length && place !== 'lines';
-  for (const button of $('places').children) button.setAttribute('aria-pressed', String(button.dataset.to === place));
+  // Where you are needs no name, and the sea is there once something lies in it.
+  for (const button of $('places').children) {
+    const { to } = button.dataset;
+    button.hidden = to === place || to === 'lines' && !lines.length;
+    put(button, { here: 'Sit alone', together: atDawn ? 'Sit together at dawn' : 'Sit together', lines: 'Your sea' }[to]);
+  }
 
   const range = $('length');
   const among = here === 'together' ? shared() : lines;
@@ -233,7 +235,14 @@ $('other').addEventListener('click', () => now.other?.[1]());
 const by = steps => setMinutes(STEPS[Math.min(STEPS.length - 1, Math.max(0, stepOf(minutes()) + steps))]);
 $('less').addEventListener('click', () => by(-1));
 $('more').addEventListener('click', () => by(1));
-$('places').addEventListener('click', ({ target }) => { if (target.dataset.to) { place = target.dataset.to; brief = false; shown = 0; chosen = null; releasing = landed = false; tell(); } });
+$('places').addEventListener('click', ({ target }) => {
+  const { to } = target.dataset;
+  if (!to) return;
+  if (to === 'together' && atDawn) { visit('sit/#dawn'); return; }
+  place = to;
+  brief = false;
+  turn();
+});
 
 // The sentence is its own settings: each of its two endings changes with a touch, and lets you hear it.
 $('under').addEventListener('click', async () => {
@@ -254,7 +263,8 @@ $('ending').addEventListener('click', async () => {
 const HOURS = { night: 22.6, day: 12.3 };
 const skyNow = () => HOURS[lent ?? light] ?? skyHour(Date.now(), where);
 const where = ownPlace(Date.now());
-let hour = skyNow();
+let atDawn = dawnIsNear(Date.now(), where);
+let hour = takeLight() ?? skyNow();
 let colours = coloursAt(hour);
 let sweep = null;
 function shine(at) {
@@ -266,8 +276,10 @@ function shine(at) {
 }
 // The sun goes down or comes up on its way there, whichever is nearer.
 function turnLight(seconds) {
-  sweep = { from: hour, way: ((skyNow() - hour + 36) % 24) - 12, since: performance.now(), seconds };
+  sweep = { from: hour, way: wayTo(skyNow(), hour), since: performance.now(), seconds };
 }
+// Coming from a page with another light, the sky finds its way back to its own.
+const settleLight = () => { if (Math.abs(wayTo(skyNow(), hour)) > .3) turnLight(4); };
 // While you stay it does the same without a word, and only until the stay is over.
 $('light').addEventListener('click', () => {
   const other = hour >= 6 && hour < 18.6 ? 'night' : 'day';
@@ -363,7 +375,7 @@ let last = 0;
 // The river: how far it has come, how fast it goes, and how far it has opened into the sea.
 let flow = 0;
 let pace = 10;
-let open = place === 'lines' ? 1 : 0;
+let open = 0;
 // When you begin, your line is let go and the water comes closer, until the line reaches across the
 // whole river. So what is still there is the share of the time that is left, however short it is.
 let letGoAt = -Infinity;
@@ -436,6 +448,14 @@ function draw(clock) {
 
   const own = { from: start, y: middle, time, colour: css(colours.light), width: 4.5 };
   const ends = length => length > 120 ? width + 20 : start + full * share(length);
+  // For sitting together a second line comes down the river and lies beside yours. It is faint,
+  // because it is nobody yet, and it is gone once the lines of real people lie here.
+  if (here === 'together' && !shared().length) {
+    const come = shown * (2 - shown);
+    const drift = (1 - come) * 70;
+    drawLine(paint, { ...own, to: ends(minutes()), rough: .22, colour: css(colours.light, known ? 1 : come) });
+    drawLine(paint, { ...own, y: middle - Math.min(36, (near - horizon) * .16), from: start + drift, to: ends(minutes()) + drift, time: time + 40, rough: .22, width: 2.6, colour: css(colours.light, .42 * come) });
+  }
   if (here === 'here' && known) drawLine(paint, { ...own, to: ends(minutes()), rough: .22 });
   if (here === 'here' && !known) {
     // Until you have drawn one, the water shows now and then how it's done, and carries it off.
@@ -486,6 +506,7 @@ function tick() {
   const at = Date.now();
   if (lit && at >= lit) { lit = 0; tell(); }
   if (!sweep && Math.abs(skyNow() - hour) > .02) shine(skyNow());
+  if (dawnIsNear(at, where) !== atDawn) { atDawn = !atDawn; tell(); }
   if (session.phase !== 'running') return;
   const ending = deadline(session);
   session = advance(session, at);
@@ -506,8 +527,9 @@ addEventListener('storage', event => {
   tell();
 });
 new ResizeObserver(() => { dirty = true; }).observe(canvas);
-// The next page begins in the colour of this one.
-addEventListener('pagehide', () => { try { sessionStorage.setItem('in-flow-hue', css(colours.water)); } catch {} });
+addEventListener('pagehide', () => leaveLight(hour, css(colours.water)));
+// A page that was only put aside, and is opened again as it was, takes the light over as well.
+addEventListener('pageshow', ({ persisted }) => { if (persisted) { shine(takeLight() ?? hour); settleLight(); } });
 
 // A stay that ended while the page was closed keeps its line. Only a fresh one is asked about.
 if (session.phase === 'complete') {
@@ -515,6 +537,7 @@ if (session.phase === 'complete') {
   session = due !== null && Date.now() - due > 3 * 3600000 ? finish(session) : end(session);
 }
 shine(hour);
+settleLight();
 save();
 tell();
 requestAnimationFrame(frame);

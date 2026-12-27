@@ -25,6 +25,9 @@ export function createWater(container, canvas, { lit = false } = {}) {
   let drawn; // your own line while you draw it: a share of the width, or null until you begin
   let drawnLength = 0;
   let drawnMix = 0;
+  let beside = null; // while a sit is being made, a second line follows yours this share of the width later
+  let besideMix = 0;
+  let besideLater = 0;
   let waiting = lit ? 0 : 1;
   let due = 0; // how much of the sit has gone by, and how far the river has carried the lines
   let gone = 0;
@@ -70,6 +73,8 @@ export function createWater(container, canvas, { lit = false } = {}) {
     // A line follows the finger closely, and gives way slowly to what comes after it.
     drawnMix += ((drawn == null ? 0 : 1) - drawnMix) * ease(drawn == null ? 1.1 : .12);
     if (drawn != null) drawnLength += (drawn - drawnLength) * (drawnMix < .05 ? 1 : ease(.05));
+    besideMix += ((beside === null ? 0 : 1) - besideMix) * ease(1.2);
+    besideLater += ((beside ?? 0) - besideLater) * ease(1.2);
     gone += (due - gone) * (Math.abs(due - gone) > .3 ? ease(1) : ease(.4));
     waiting += ((drawn === null || (order[0] === YOU && !lit) ? 1 : 0) - waiting) * ease(.5);
     for (const [seat, line] of lines) {
@@ -125,6 +130,18 @@ export function createWater(container, canvas, { lit = false } = {}) {
     }
 
     context.strokeStyle = light;
+    const swellAt = (u, phase, seed) => swell * (Math.sin(u * TAU / 230 + phase + time * .38) * .72 + Math.sin(u * TAU / 131 - time * .24 + seed) * .28);
+    if (besideMix > .01) {
+      // It is faint, because it is nobody yet, and as long as yours, because you all sit as long.
+      context.lineWidth = 2.6 * scale;
+      context.globalAlpha = .42 * besideMix * drawnMix;
+      context.beginPath();
+      for (let along = 0; along <= drawnLength * span; along += 4) {
+        const x = edge + along + (besideLater + (1 - besideMix) * .2) * span;
+        context.lineTo(x, middle - Math.min(36, area.height * .22) * scale + swellAt(along / scale, 1.7, 2.4));
+      }
+      context.stroke();
+    }
     for (const [seat, line] of lines) {
       if (line.presence < .01 || line.offset === null) continue;
       const you = seat === order[0];
@@ -152,7 +169,7 @@ export function createWater(container, canvas, { lit = false } = {}) {
         const x = left + along;
         const u = (settled + along) / scale;
         const y = base
-          + swell * (Math.sin(u * TAU / 230 + phase + time * .38) * .72 + Math.sin(u * TAU / 131 - time * .24 + line.seed) * .28)
+          + swellAt(u, phase, line.seed)
           + chop * Math.sin(u * TAU / 44 + time * 4.6 + line.seed) * Math.sin(u * TAU / 170 - time * 1.7)
           + hum * Math.sin(along / length * Math.PI * line.waves);
         if (along) context.lineTo(x, y); else context.moveTo(x, y);
@@ -219,6 +236,8 @@ export function createWater(container, canvas, { lit = false } = {}) {
     // Your own line as you draw it, from the left. null waits for you to begin, and without a share
     // the line goes back among the others.
     draw(share) { drawn = share; },
+    // A second line beside yours for whoever you are about to invite, or none.
+    beside(later) { beside = later; },
     shareAt: x => (x - (size.width - Math.min(size.width - MARGIN * 2, WIDEST)) / 2) / Math.min(size.width - MARGIN * 2, WIDEST),
     acrossOf,
     heightOf(seat) {

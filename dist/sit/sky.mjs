@@ -1,6 +1,7 @@
 import { coloursAt, css, skyHour, ownPlace, moonAge } from '../water/hours.mjs';
 import { drawSky, lightPlace } from '../water/scene.mjs';
 import { drawBank, drawCurrent } from '../water/river.mjs';
+import { leaveLight, takeLight, wayTo } from '../water/light.mjs';
 import { readLines, othersIn } from '../sea/lines.mjs';
 import { $ } from './page.mjs';
 
@@ -26,6 +27,7 @@ export function createSky(then = null) {
   try { past = readLines(localStorage.getItem('in-flow-sea')).filter(line => othersIn(line) > 0); } catch {}
   let shift = 0;
   let lent = null;
+  let shown = null; // the light of a sit at sunrise while someone is making it
   let course = null; // where the light goes during a sit: { dawn, from, to }
   let risen = false; // a sun that rose during a sit never sinks back
   let touchedAt = -Infinity;
@@ -33,7 +35,7 @@ export function createSky(then = null) {
   const outside = () => (skyHour(Date.now(), where) + shift + 24) % 24;
   function aim() {
     const morning = Math.abs(outside() - SUNRISE) < 1.4;
-    if (!course) return lent ?? chosen ?? (risen && morning ? Math.max(outside(), RISEN) : outside());
+    if (!course) return lent ?? shown ?? chosen ?? (risen && morning ? Math.max(outside(), RISEN) : outside());
     if (!course.dawn) return NIGHT;
     // The first half is the dusk before, and in the second half the sun comes up. It ends at the
     // light there really is by then, or a little after sunrise for whoever sits later.
@@ -42,7 +44,7 @@ export function createSky(then = null) {
     return gone < .5 ? BEFORE_DAWN + (SUNRISE - BEFORE_DAWN) * gone * 2 : SUNRISE + (end - SUNRISE) * (gone * 2 - 1);
   }
 
-  let hour = aim();
+  let hour = takeLight() ?? aim();
   let colours = coloursAt(hour);
   let sweep = null;
   let dirty = true;
@@ -55,7 +57,7 @@ export function createSky(then = null) {
   }
   const isDay = () => hour >= SUNRISE && hour < 18.6;
   function turn(seconds) {
-    sweep = { from: hour, way: ((aim() - hour + 36) % 24) - 12, since: performance.now(), seconds };
+    sweep = { from: hour, way: wayTo(aim(), hour), since: performance.now(), seconds };
   }
   function label() {
     $('light').setAttribute('aria-pressed', String(lent !== null));
@@ -140,13 +142,17 @@ export function createSky(then = null) {
     $('light').style.top = `${Math.round(Math.min(y, horizon - 14))}px`;
   }
 
+  // Coming from a page with another light, the sky finds its way back to its own.
+  const settle = () => { if (Math.abs(wayTo(aim(), hour)) > .3) turn(4); };
   shine(hour);
+  settle();
   label();
   new ResizeObserver(() => { dirty = true; }).observe(canvas);
   new ResizeObserver(() => { dirty = true; }).observe($('water'));
   setInterval(() => { if (!sweep && Math.abs(aim() - hour) > (course ? .003 : .02)) shine(aim()); }, 500);
-  // The next page begins in the colour of this one.
-  addEventListener('pagehide', () => { try { sessionStorage.setItem('in-flow-hue', css(colours.water)); } catch {} });
+  addEventListener('pagehide', () => leaveLight(hour, css(colours.water)));
+  // A page that was only put aside, and is opened again as it was, takes the light over as well.
+  addEventListener('pageshow', ({ persisted }) => { if (persisted) { shine(takeLight() ?? hour); settle(); } });
   requestAnimationFrame(at => { frame(at); stage.classList.add('ready'); });
 
   return {
@@ -155,6 +161,13 @@ export function createSky(then = null) {
     risesAt(time) {
       const by = SUNRISE - skyHour(time, where);
       shift = Math.abs(by) < 4 ? by : 0;
+    },
+    // While you make a sit at sunrise the sun comes up here, and goes back when you choose otherwise.
+    showSunrise(on) {
+      shown = on ? RISEN : null;
+      lent = null;
+      turn(5);
+      label();
     },
     homes(count) { others = count; dirty = true; },
     begin(from, to, dawn) { course = { dawn, from, to }; turn(10); },

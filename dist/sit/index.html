@@ -20,9 +20,9 @@
 <link rel="icon" type="image/svg+xml" href="../water/icon.svg">
 <link rel="preload" href="../water/letters-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../water/water.css">
-<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="look.css?4">
 <script>try { document.documentElement.style.setProperty('--water', sessionStorage.getItem('in-flow-hue') ?? ''); } catch {}</script>
-<script type="module" src="sit.mjs?3"></script>
+<script type="module" src="sit.mjs?4"></script>
 </head>
 <body>
 <main>
@@ -46,18 +46,19 @@
 <button type="button" data-start="2" aria-pressed="false">In 2 min</button>
 <button type="button" data-start="10" aria-pressed="true">In 10 min</button>
 <button type="button" data-start="time" aria-pressed="false">At a time</button>
-<button type="button" data-start="dawn" aria-pressed="false">At dawn</button>
+</div>
+<div id="dawn-field" hidden>
+<div id="mornings" class="tabs"><button type="button" aria-pressed="true">Tomorrow</button><button type="button" aria-pressed="false">The day after</button><button type="button" aria-pressed="false">Another</button></div>
+<div class="field"><input id="morning" type="date" aria-label="Which morning?" aria-describedby="rises time-error" hidden><p id="rises" class="small"></p></div>
 </div>
 </div>
 <div id="time-field" class="field" hidden><label for="time">Your local time</label><input id="time" type="datetime-local" aria-describedby="time-error"></div>
-<div id="dawn-field" class="field" hidden><label for="morning">Which morning?</label><input id="morning" type="date" aria-describedby="dawn-note time-error">
-<p id="dawn-note" class="small">Everyone sits at their own sunrise, so the sit follows the light around the world. When it reaches you, the lines of those it reached before you are already there.</p></div>
 <p id="time-error" class="error" role="alert"></p>
 <div id="for-field" class="field" hidden><label for="name">Who is it for?</label><input id="name" type="text" maxlength="30" autocomplete="off" spellcheck="false" aria-describedby="name-note">
 <p id="name-note" class="small">Their name. Everyone you invite will see it, and afterwards you can send them the sit.</p></div>
 <div class="acts"><button type="submit" class="go">Make the link</button><button id="for" type="button" class="plain">For someone</button></div>
 </form>
-<nav class="tabs" data-view="making" aria-label="Places"><a href="../">Alone</a><a href="../#together" aria-current="true">Together</a><a id="to-sea" href="../#sea" hidden>Your sea</a></nav>
+<nav class="tabs" data-view="making" aria-label="Other ways to sit"><button id="other-way" type="button">Each at sunrise</button><a href="../">Sit alone</a></nav>
 
 <div id="sounds" class="choice" data-view="here" role="group" aria-labelledby="sounds-label">
 <p id="sounds-label" class="small">What would you like to hear while you sit?</p>

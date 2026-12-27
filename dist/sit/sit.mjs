@@ -1,11 +1,11 @@
 import { SEATS, voices, closing, greeting, strike } from './bell.mjs';
 import { createSea } from './sea.mjs';
 import { createHum } from './hum.mjs';
-import { createWater } from './water.mjs?3';
-import { createSky } from './sky.mjs?3';
+import { createWater } from './water.mjs?4';
+import { createSky } from './sky.mjs?4';
 import { STEPS, drawnLength, share } from '../water/measure.mjs';
 import { joinRelay } from './relay.mjs';
-import { receive } from './gift.mjs?3';
+import { receive } from './gift.mjs?4';
 import { ownDawn, keepDawn, dawnOn, dawnNow, journeyOf } from './dawn.mjs';
 import { makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, isWord, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
 import { $, write, show, dayText, openSound, float, share as send, remind, savePicture } from './page.mjs';
@@ -24,10 +24,10 @@ function make() {
   const lengths = STEPS.filter(step => step <= 60);
   let minutes = 20;
   let start = '10';
+  let dawn = false;
   const sky = createSky();
   const water = createWater($('water'), $('lines'), { lit: true });
   show('making');
-  $('to-sea').hidden = !sky.past && !pastSits().length;
   $('length').max = lengths.length - 1;
   function choose(length) {
     minutes = length;
@@ -55,7 +55,6 @@ function make() {
     start = button.dataset.start;
     press($('starts'), button);
     $('time-field').hidden = start !== 'time';
-    $('dawn-field').hidden = start !== 'dawn';
     $('time-error').textContent = '';
     if (start === 'time') {
       if (!$('time').value) {
@@ -64,21 +63,59 @@ function make() {
       }
       $('time').focus();
     }
-    if (start === 'dawn' && !$('morning').value) {
-      const today = isoDay(new Date());
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      $('morning').value = ownDawn('', today).time > Date.now() ? today : isoDay(tomorrow);
-    }
+  });
+
+  // The next sunrise is today's until the sun is up. After it come the one that follows and any other.
+  const dayAfter = days => { const day = new Date(); day.setDate(day.getDate() + days); return isoDay(day); };
+  const next = ownDawn('', dayAfter(0)).time > Date.now() ? 0 : 1;
+  const mornings = $('mornings').querySelectorAll('button');
+  mornings[0].textContent = next ? 'Tomorrow' : 'This morning';
+  mornings[1].textContent = next ? weekday(noonOn(dayAfter(2))) : 'Tomorrow';
+  $('morning').value = dayAfter(next);
+  function chooseMorning() {
+    $('time-error').textContent = '';
+    write('rises', $('morning').value ? risesText($('morning').value) : '');
+  }
+  chooseMorning();
+  $('morning').addEventListener('input', chooseMorning);
+  $('mornings').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    press($('mornings'), button);
+    const other = button === mornings[2];
+    $('morning').hidden = !other;
+    if (other) $('morning').focus(); else $('morning').value = dayAfter(next + [...mornings].indexOf(button));
+    chooseMorning();
+  });
+
+  // The two ways to sit together. At sunrise the sun comes up here, and the second line follows
+  // yours down the river, because the light reaches everyone at their own time.
+  function begins(atSunrise) {
+    dawn = atSunrise;
+    write('detail', dawn ? 'Everyone at their own sunrise, so the sit follows the light around the world.' : 'Everyone at the same time, each in their own home. One river, one bell.');
+    write('starts-label', dawn ? 'Which morning?' : 'When does it begin?');
+    write('other-way', dawn ? 'At the same time' : 'Each at sunrise');
+    $('starts').hidden = dawn;
+    $('time-field').hidden = dawn || start !== 'time';
+    $('dawn-field').hidden = !dawn;
+    $('time-error').textContent = '';
+    if (!sky.past) water.beside(dawn ? .16 : 0);
+    sky.showSunrise(dawn);
+  }
+  begins(location.hash === '#dawn');
+  $('other-way').addEventListener('click', () => {
+    begins(!dawn);
+    history.replaceState(null, '', dawn ? '#dawn' : location.pathname);
+    write('announcement', $('detail').textContent);
   });
   $('make').addEventListener('submit', event => {
     event.preventDefault();
-    const dawn = start === 'dawn';
     const startsAt = dawn ? ($('morning').value ? ownDawn('', $('morning').value).time : NaN)
       : start === 'time' ? new Date($('time').value).getTime() : Date.now() + Number(start) * 60000;
     if (!(startsAt > Date.now()) || startsAt > Date.now() + 60 * 86400000) {
       $('time-error').textContent = !dawn ? 'Choose a time in the next two months.'
         : $('morning').value === isoDay(new Date()) ? 'Today the sun has already risen where you are. Choose another morning.' : 'Choose a morning in the next two months.';
+      if (dawn) { press($('mornings'), mornings[2]); $('morning').hidden = false; }
       $(dawn ? 'morning' : 'time').focus();
       return;
     }
@@ -767,6 +804,20 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   setInterval(tick, 200);
 }
 
+function weekday(time) {
+  return new Intl.DateTimeFormat('en', { weekday: 'long' }).format(time);
+}
+// The time zone only guesses the sunrise, and so close that everyone knows when to set an alarm.
+function risesText(morning) {
+  const { time, sun, name } = ownDawn('', morning);
+  const noon = noonOn(morning);
+  const day = Math.abs(noon - Date.now()) < 6 * 86400000 ? weekday(noon) : dayText(noon);
+  const about = `at about ${timeText(time)}`;
+  return sun === 'below' ? `On ${day} the sun stays below the horizon where you are. You sit when it comes closest, ${about}.`
+    : sun === 'above' ? `On ${day} the sun never sets where you are. You sit when it is lowest, ${about}.`
+    : name ? `On ${day} the sun rises ${about} where you are.`
+    : `Your browser doesn't say where you are, so this is a guess: on ${day} the sun rises ${about}.`;
+}
 function timeText(time) {
   return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(time);
 }

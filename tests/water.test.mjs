@@ -181,4 +181,22 @@ assert.ok(read('index.html').includes(`rel="canonical" href="${ADDRESS}"`));
 assert.ok(!/rel="canonical"|property="og:url"/.test(read('sit/index.html')), 'A sit is shared by its own link');
 assert.ok(read('sit/page.mjs').includes("'linesonwater.com'"), 'Pictures say where they come from');
 
+// A phone may only sleep through a sit where its bell has been heard from a dark screen.
+{
+  const [android, iphone] = ['onAndroid', 'onIPhone'].map(name => new RegExp(read('sit/sit.mjs').match(new RegExp(`const ${name} = /(.+?)/\\.test`))[1]));
+  const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  const maySleep = agent => android.test(agent) || iphone.test(agent);
+  assert.ok(maySleep(`${phone} Version/26.1 Mobile/15E148 Safari/604.1`));
+  assert.ok(maySleep('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'));
+  for (const other of [
+    `${phone} Mobile/15E148`,
+    `${phone} CriOS/143.0.0.0 Mobile/15E148 Safari/604.1`,
+    `${phone} FxiOS/146.0 Mobile/15E148 Safari/605.1.15`,
+    `${phone} Version/26.0 EdgiOS/143.0.0.0 Mobile/15E148 Safari/605.1.15`,
+    `${phone} Mobile/15E148 [FBAN/FBIOS;FBAV/540.0]`,
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
+    'Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0',
+  ]) assert.ok(!maySleep(other), other);
+}
+
 console.log('Water checks passed.');

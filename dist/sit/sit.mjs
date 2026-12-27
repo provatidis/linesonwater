@@ -283,9 +283,12 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   }
   function mayRest() { wakeLock?.release().catch(() => {}); wakeLock = null; }
   // While you sit your phone may sleep, where that has been tried: in Chrome and its relatives on
-  // Android. Elsewhere the page may be stopped with the screen, and its bell with it. A sit at dawn
-  // keeps the screen on for its light.
-  const sleeps = /Android.*Chrome\//.test(navigator.userAgent) && !dawn;
+  // Android, and in Safari on an iPhone that lets a page say its sound is meant to go on. Elsewhere,
+  // as in a page opened inside another app, the page may be stopped with the screen, and its bell
+  // with it. A sit at dawn keeps the screen on for its light.
+  const onAndroid = /Android.*Chrome\//.test(navigator.userAgent);
+  const onIPhone = /iPhone.*Version\/[\d.]+ Mobile\/\w+ Safari\/[\d.]+$/.test(navigator.userAgent) && Boolean(navigator.audioSession);
+  const sleeps = (onAndroid || onIPhone) && !dawn;
   const mayDarken = () => sleeps && view === 'sitting' && audio?.state === 'running';
 
   // The others

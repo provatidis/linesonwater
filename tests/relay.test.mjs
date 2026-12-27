@@ -127,6 +127,44 @@ await passing.leave(await seatedIn(passing));
 await passing.pass(2 * HOUR);
 assert.equal(passing.rows(), 'nothing', 'A sit nobody finished is forgotten in two hours');
 
+// A phone that sleeps loses its connection but not its place, and nobody is told that it left.
+const dark = createSit();
+const [ida, leo, uma] = [await seatedIn(dark), await dark.visit(), await seatedIn(dark)];
+const leoToken = crypto.randomUUID();
+dark.say(leo, { type: 'sit', token: leoToken });
+const seatsNow = () => last(uma, 'seats').seats;
+assert.deepEqual([last(leo, 'seat').seat, seatsNow()], [2, [0, 1, 2]]);
+dark.say(ida, { type: 'hold' });
+dark.say(leo, { type: 'hold' });
+await dark.leave(ida);
+await dark.leave(leo);
+assert.deepEqual(seatsNow(), [0, 1, 2], 'Both are still sitting');
+const newcomer = await seatedIn(dark);
+assert.equal(last(newcomer, 'seat').seat, 3, 'Nobody is given the place of someone asleep');
+const awake = await dark.visit();
+assert.deepEqual(awake.heard[0].seats, [0, 1, 2, 3]);
+dark.say(awake, { type: 'sit', token: leoToken });
+assert.equal(last(awake, 'seat').seat, 2, 'Whoever wakes returns to their own place');
+dark.say(awake, { type: 'sat' });
+await dark.leave(awake);
+assert.deepEqual([seatsNow(), last(uma, 'echoes').echoes], [[0, 1, 3], [[2, 0]]], 'and after the end closes the page like anyone else');
+dark.say(newcomer, { type: 'hold' });
+dark.say(newcomer, { type: 'rise' });
+assert.deepEqual(seatsNow(), [0, 1], 'Leaving is still leaving');
+await dark.leave(newcomer);
+await dark.leave(uma);
+await dark.pass(2 * HOUR);
+assert.deepEqual((await dark.visit()).heard[0].seats, [0], 'While someone sleeps nothing is forgotten');
+await dark.pass(2 * HOUR);
+assert.deepEqual((await dark.visit()).heard[0].seats, [], 'but a phone that never wakes is not waited for longer than three hours');
+
+const gone = createSit();
+const lost = await seatedIn(gone);
+gone.say(lost, { type: 'hold' });
+await gone.leave(lost);
+await gone.pass(4 * HOUR);
+assert.equal(gone.rows(), 'nothing', 'and then it is forgotten like the rest');
+
 // On crowded water the oldest line makes room, but nobody who is here ever does.
 const crowded = createSit();
 for (let person = 0; person < 30; person += 1) {
@@ -142,4 +180,4 @@ const rest = [];
 for (let person = 0; person < 29; person += 1) rest.push(await seatedIn(crowded));
 assert.equal(new Set([late, ...rest].map(socket => last(socket, 'seat').seat)).size, 30);
 assert.equal(last(await seatedIn(crowded), 'full')?.type, 'full');
-console.log('Passed: lines stay for thirty days without a trace of whose they are, everything else goes in two hours, and the oldest line makes room.');
+console.log('Passed: lines stay for thirty days without a trace of whose they are, everything else goes in two hours, sleeping phones keep their place, and the oldest line makes room.');

@@ -6,6 +6,8 @@ const FORGET_AFTER = 2 * 60 * 60 * 1000;
 const LONGEST_FELT = 2 * 180 * 60;
 const DAY = 24 * 60 * 60 * 1000;
 const LINES_STAY = 30;
+// Longer than any sit, for a phone that never wakes again.
+const HOLD_FOR = 3 * 60 * 60 * 1000;
 
 const today = () => Math.floor(Date.now() / DAY);
 
@@ -22,7 +24,8 @@ export default {
 // One sit. It knows which seats are taken and, afterwards, which lines were left on the water:
 // their seat, how long the sit felt from there, and the day. Each line stays for 30 days, for
 // anyone who opens the link later. It holds no names, addresses, lengths or start times, and
-// words pass through without being kept.
+// words pass through without being kept. While a phone sleeps it keeps that person's place, so
+// that nobody seems to leave because their screen went dark.
 export class Sit extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -33,6 +36,7 @@ export class Sit extends DurableObject {
   createTable() {
     // A seat has a day once someone has sat there to the end.
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS sitters (token TEXT PRIMARY KEY, seat INTEGER NOT NULL, felt INTEGER, spoke INTEGER NOT NULL DEFAULT 0, day INTEGER)');
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS held (token TEXT PRIMARY KEY, seat INTEGER NOT NULL, until INTEGER NOT NULL)');
   }
 
   async fetch() {
@@ -54,7 +58,26 @@ export class Sit extends DurableObject {
 
   seats(except) {
     const taken = this.sockets(except).map(socket => socket.deserializeAttachment()?.seat).filter(seat => Number.isInteger(seat));
-    return [...new Set(taken)].sort((a, b) => a - b);
+    const held = this.ctx.storage.sql.exec('SELECT seat FROM held WHERE until > ?', Date.now()).toArray().map(({ seat }) => seat);
+    return [...new Set([...taken, ...held])].sort((a, b) => a - b);
+  }
+
+  // Someone's phone may go to sleep and lose its connection. Their place stays theirs until they
+  // return, sit to the end or say that they are leaving.
+  hold(socket) {
+    const { token, seat } = socket.deserializeAttachment();
+    if (seat !== null) this.ctx.storage.sql.exec('INSERT OR REPLACE INTO held (token, seat, until) VALUES (?, ?, ?)', token, seat, Date.now() + HOLD_FOR);
+  }
+
+  release(token) { this.ctx.storage.sql.exec('DELETE FROM held WHERE token = ?', token); }
+
+  // Someone leaves on purpose, so nothing is kept for them.
+  rise(socket) {
+    const me = socket.deserializeAttachment();
+    if (me.seat === null) return;
+    this.release(me.token);
+    socket.serializeAttachment({ token: null, seat: null, answered: false });
+    this.tell({ type: 'seats', seats: this.seats() }, { except: socket });
   }
 
   fade() {
@@ -79,6 +102,8 @@ export class Sit extends DurableObject {
     let message;
     try { message = JSON.parse(data); } catch { return; }
     if (message?.type === 'sit') this.sit(socket, message.token);
+    else if (message?.type === 'hold') this.hold(socket);
+    else if (message?.type === 'rise') this.rise(socket);
     else if (message?.type === 'sat') this.sat(socket);
     else if (message?.type === 'felt') this.felt(socket, message.seconds);
     else if (message?.type === 'word') this.word(socket, message.word);
@@ -94,6 +119,7 @@ export class Sit extends DurableObject {
       other.close(4000, 'Continued elsewhere');
     }
     const sql = this.ctx.storage.sql;
+    this.release(token);
     const taken = this.seats();
     const before = sql.exec('SELECT seat, felt FROM sitters WHERE token = ?', token).toArray()[0];
     // Lines left on the water keep their seats, so that two people never share one.
@@ -127,6 +153,7 @@ export class Sit extends DurableObject {
   sat(socket) {
     const me = socket.deserializeAttachment();
     if (me.seat === null) return;
+    this.release(me.token);
     const changed = this.ctx.storage.sql.exec('UPDATE sitters SET day = ? WHERE token = ? AND day IS NULL', today(), me.token);
     if (changed.rowsWritten) this.tell({ type: 'echoes', echoes: this.echoes() });
   }
@@ -164,7 +191,8 @@ export class Sit extends DurableObject {
   async alarm() {
     const { sql } = this.ctx.storage;
     this.fade();
-    if (this.sockets().length) {
+    if (sql.exec('DELETE FROM held WHERE until <= ?', Date.now()).rowsWritten) this.tell({ type: 'seats', seats: this.seats() });
+    if (this.sockets().length || this.seats().length) {
       await this.ctx.storage.setAlarm(Date.now() + FORGET_AFTER);
       return;
     }

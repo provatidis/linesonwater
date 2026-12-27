@@ -24,7 +24,7 @@
 
 `dist/sit/` is a page for meditating with others, each in their own home. The app links to it below the Begin button, and it is published at https://provatidis.com/inflow/sit/.
 
-Someone chooses a length and a start and shares the link, which holds the whole sit. Each person is one line on the water and one tone in the bell that begins it. The screen goes dark, a quiet sea stands for everyone present, and the silence after it is the end. Anyone who prefers silence can choose only the bell, before the sit or by touching the dark screen during it; the same bell then comes back softly to end their sit. Then each person says how long it felt, may leave one word, and can keep the sit as a picture.
+Someone chooses a length and a start and shares the link, which holds the whole sit. Each person is one line on the water and one tone in the bell that begins it. The screen goes dark, a quiet sea stands for everyone present, and the silence after it is the end. In Chrome on Android the phone itself may go to sleep once the sit has begun, and the others still sense whoever is behind it; elsewhere, and in a sit at dawn, the page keeps the screen on. Anyone who prefers silence can choose only the bell, before the sit or by touching the dark screen during it; the same bell then comes back softly to end their sit. Then each person says how long it felt, may leave one word, and can keep the sit as a picture.
 
 A sit can also be for someone. Their name travels in the link that the others receive. Afterwards any of the sitters can give them a second link, which opens to their own bright line with everyone who sat around it, the words that were left for them, and the bell those people make. That link holds everything it shows, but no name and nothing about how long the sit felt to anyone.
 
@@ -32,7 +32,7 @@ The link stays open afterwards. Someone who comes later finds the lines of every
 
 A sit can also follow the dawn. Its link then holds a morning rather than a time, and everyone sits at their own sunrise, so the sit travels around the world with the light. When it reaches you, the lines of those it reached before you are already on the water. The page works out the sunrise itself, first from the browser's time zone and, if you ask, from your exact location. The location is used once, on the page, and is never sent or kept; the browser only remembers the time of that sunrise. Where the sun does not rise that day the sit begins when it comes closest, and where it never sets, when it is lowest. The relay cannot tell such a sit from any other.
 
-People sense each other through a small relay in `relay/`, a Cloudflare Worker with one Durable Object per sit. It knows which seats are taken and how long the sit felt from each, with no names, start times or lengths, and it never learns whom a sit is for. Words pass through without being kept. About two hours after the last person leaves, everything is forgotten but the lines themselves: for each, its place on the water, how long the sit felt, and the day. Each line is forgotten after 30 days. If the relay cannot be reached, the sit still begins and ends on time. Only this page uses the relay; the timer never does.
+People sense each other through a small relay in `relay/`, a Cloudflare Worker with one Durable Object per sit. It knows which seats are taken and how long the sit felt from each, with no names, start times or lengths, and it never learns whom a sit is for. Words pass through without being kept. While someone's phone sleeps it holds their place for up to three hours, so that nobody seems to leave because their screen went dark. About two hours after the last person leaves, everything is forgotten but the lines themselves: for each, its place on the water, how long the sit felt, and the day. Each line is forgotten after 30 days. If the relay cannot be reached, the sit still begins and ends on time. Only this page uses the relay; the timer never does.
 
 To try it locally, run the site as below and the relay beside it:
 
@@ -92,7 +92,7 @@ The checks cover duration validation, timed and open-ended sessions, gentle and 
 - `dist/timer.mjs`: timer state and duration logic
 - `dist/waves.mjs`: the water that keeps the time while the clock is hidden
 - `dist/sea/`: the page with a line for every past session
-- `dist/sit/hum.mjs`: a tone too low and quiet to hear, played while a bell is still to come in the timer or on the new first screen, because phones put silent pages to sleep when the screen is dark
+- `dist/sit/hum.mjs`: a tone too low and quiet to hear, played while a bell is still to come in the timer, on the new first screen or in a sit, because phones put silent pages to sleep when the screen is dark
 - `dist/water/`: the new first screen, on trial under the name Lines on Water (see below)
 - `tests/timer.test.mjs`: timer behavior checks
 - `tests/waves.test.mjs`: checks of the water's shape

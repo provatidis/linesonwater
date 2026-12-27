@@ -1,5 +1,6 @@
 import { SEATS, voices, closing, greeting, strike } from './bell.mjs';
 import { createSea } from './sea.mjs';
+import { createHum } from './hum.mjs';
 import { createWater } from './water.mjs';
 import { joinRelay } from './relay.mjs';
 import { receive } from './gift.mjs';
@@ -113,6 +114,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   const words = new Map();
   // Everyone who was there when the silence came. They stay on the water when they close the page.
   let sitters = null;
+  let slept = false; // whether this phone may have missed who came and went before the end
   // The lines left by everyone who has sat here, with their age in days.
   let echoes = new Map();
   let echoing = false;
@@ -132,6 +134,15 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   try { token = sessionStorage.getItem(`in-flow-seat-${id}`); } catch {}
   token ||= crypto.randomUUID();
   try { sessionStorage.setItem(`in-flow-seat-${id}`, token); } catch {}
+
+  // A phone that runs short of memory may close a sleeping page. Whoever sat there still sat.
+  const SITTING = `in-flow-sitting-${id}`;
+  let unfinished = null;
+  try { unfinished = JSON.parse(sessionStorage.getItem(SITTING)); } catch {}
+  function rememberSitting(sitting) {
+    unfinished = sitting;
+    try { if (sitting) sessionStorage.setItem(SITTING, JSON.stringify(sitting)); else sessionStorage.removeItem(SITTING); } catch {}
+  }
 
   // Afterwards the page can be closed and opened again, and the sit is still there.
   const kept = recall(id);
@@ -155,6 +166,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   let bell = null;
   let lastBell = null;
   let lateBell = null;
+  let hum = null;
   let anchor = 0;
   let nextGreeting = 0;
 
@@ -214,6 +226,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       // If your eyes are still closed well after the end, your own tone calls you softly.
       lateBell?.fade(.05);
       lateBell = strike(audio, room, [greeting(mine)], onAudio(ending + 45000), .05);
+      (hum ??= createHum(audio)).last((ending + 45000 - now) / 1000);
     }
   }
 
@@ -231,6 +244,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     lastBell?.fade(.05);
     lateBell?.fade(.05);
     sea?.hush(2);
+    hum?.stop();
     bell = lastBell = lateBell = null;
   }
 
@@ -239,6 +253,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     try { wakeLock ??= await navigator.wakeLock?.request('screen'); wakeLock?.addEventListener('release', () => { wakeLock = null; }); } catch {}
   }
   function mayRest() { wakeLock?.release().catch(() => {}); wakeLock = null; }
+  // While you sit your phone may sleep, where that has been tried: in Chrome and its relatives on
+  // Android. Elsewhere the page may be stopped with the screen, and its bell with it. A sit at dawn
+  // keeps the screen on for its light.
+  const sleeps = /Android.*Chrome\//.test(navigator.userAgent) && !dawn;
+  const mayDarken = () => sleeps && view === 'sitting' && audio?.state === 'running';
 
   // The others
 
@@ -251,7 +270,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   }
 
   const relay = joinRelay(id, {
-    clock(offset) { clockOffset = offset; },
+    // A phone that is half asleep hears the time late, so during a sit the clock is left alone.
+    clock(offset) { if (view !== 'sitting') clockOffset = offset; },
     reach(now) {
       reached = now;
       if (view === 'telling') $('stay-note').hidden = !now;
@@ -265,9 +285,13 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       if (name && view === 'telling') offer();
       update();
     },
-    seats(seats) {
+    seats(seats, afresh) {
       const before = present;
       present = seats;
+      if (afresh && slept && sitters) {
+        slept = false;
+        sitters = [...new Set([...sitters.filter(seat => echoes.has(seat)), ...seats])];
+      }
       gather();
       const phase = phaseAt({ startsAt, minutes }, clock());
       if (seated && phase === 'arriving') {
@@ -326,7 +350,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     if (missed()) settleAmongEchoes();
     seated = true;
     stoodUp = false;
-    seatedAt = clock();
+    seatedAt = unfinished?.startsAt === startsAt ? unfinished.seatedAt : clock();
+    rememberSitting({ startsAt, seatedAt });
+    takeSeat();
+  });
+  function takeSeat() {
     relay.sit(token);
     update(true);
     // Without the others, you still have a seat of your own.
@@ -337,7 +365,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       if (view === 'here') greet(mine);
       compose();
     }, 1500);
-  });
+  }
   // The sit is over, but its lines are still here: you get the same length, beginning shortly.
   function settleAmongEchoes() {
     echoing = true;
@@ -345,7 +373,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     ending = endsAt({ startsAt, minutes });
     token = crypto.randomUUID();
     try { sessionStorage.setItem(`in-flow-seat-${id}`, token); } catch {}
-    rippling = false;
+    rippling = slept = false;
     sitters = null;
   }
   function stand() {
@@ -355,6 +383,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     seated = false;
     stoodUp = true;
     mine = null;
+    rememberSitting(null);
     relay.rise();
     hush();
     mayRest();
@@ -378,9 +407,18 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     });
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !seated) return;
-    if (clock() < ending) { stayAwake(); audio?.resume().then(compose, () => {}); }
+    if (!seated || kept) return;
+    if (document.hidden) { if (clock() < ending) relay.hold(); return; }
+    if (clock() < ending) {
+      if (!mayDarken()) stayAwake();
+      audio?.resume().then(compose, () => {});
+    } else {
+      lateBell?.fade(.05);
+      lateBell = null;
+    }
   });
+  // Closing the page is leaving. A phone that only sleeps never gets here.
+  addEventListener('pagehide', () => { rememberSitting(null); relay.goodbye(); });
 
   for (const button of [$('share'), $('share-again')]) {
     button.addEventListener('click', () => share({
@@ -576,6 +614,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       : seated && mine !== null ? (felt === null ? 'asking' : 'telling') : 'over';
     if (phase === 'over' && seated && mine !== null && !sitters) {
       sitters = present;
+      slept = document.hidden || !reached;
       gather();
       if (!kept) relay.sat();
     }
@@ -613,6 +652,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
         : next === 'over' ? ''
         : reached === false ? "You can't sense the others right now. The sit still begins on time."
         : next === 'here' && !audio ? 'Sound is unavailable in this browser. The sit will still begin and end on time.'
+        : next === 'here' && sleeps ? 'Keep this page open, with the sound on. Your phone may go to sleep while you sit. To change the sound or to leave, wake it and touch the screen.'
         : next === 'here' ? 'Keep this page open, with the sound on. The screen will go dark. Touch it to change the sound or to leave.' : '');
     }
     $('remind').hidden = next !== 'arriving' || startsAt - now < 1800000;
@@ -642,7 +682,12 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     show(view);
     if (echoing) $('sharing').hidden = true;
     if (['sitting', 'asking', 'telling'].includes(view) && !kept) write('note', '');
-    if (view === 'sitting' && before === 'begun') compose();
+    if (view === 'sitting') {
+      if (before === 'begun') compose();
+      relay.hold();
+      // Once the page is dark there is nothing left to see, and the phone can go to sleep.
+      setTimeout(() => { if (mayDarken()) mayRest(); }, 15000);
+    }
     if (view === 'asking') { $('night').classList.remove('stirred'); mayRest(); }
     if (focus || before) $('heading').focus({ preventScroll: true });
     if (before) scrollTo({ top: 0 });
@@ -662,6 +707,14 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   if (kept) {
     $('word-form').hidden = true;
     gather();
+  }
+  const over = unfinished && endsAt({ startsAt: unfinished.startsAt, minutes });
+  if (!kept && over && clock() >= over && clock() < over + 21600000) {
+    ({ startsAt, seatedAt } = unfinished);
+    ending = over;
+    echoing = startsAt > firstStart;
+    seated = slept = true;
+    takeSeat();
   }
   update();
   if (kept) tell();

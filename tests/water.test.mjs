@@ -146,10 +146,9 @@ for (const path of kept.filter(name => /^water\/.*\.(mjs|css)$/.test(name)).conc
 const ids = new Set([...html.matchAll(/ id="(\w+)"/g)].map(([, id]) => id));
 for (const [, id] of read('water/water.mjs').matchAll(/\$\('(\w+)'\)/g)) assert.ok(ids.has(id), `#${id}`);
 
-// It is the first page, and every page beside it leads back to it.
+// It is the first page, and the sit page beside it leads back to it.
 assert.ok(!html.includes('noindex'));
-for (const page of ['timer', 'sit', 'sea']) assert.match(read(`${page}/index.html`), /href="\.\.\/"/, `${page} leads back`);
-for (const [, to] of (html + read('water/water.mjs')).matchAll(/(?:href="|visit\(')((?:timer|sit)\/)/g)) assert.ok(existsSync(new URL(`${to}index.html`, base)), to);
+assert.match(read('sit/index.html'), /href="\.\.\/"/, 'The sit page leads back');
 
 // The sit page finds every part of itself too, and leads back to the places of the first page.
 const sitPage = read('sit/index.html');

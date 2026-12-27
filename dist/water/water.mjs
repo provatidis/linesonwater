@@ -8,8 +8,6 @@ import { carried, drawBank, drawCurrent } from './river.mjs';
 import * as sound from './sound.mjs';
 
 const $ = id => document.getElementById(id);
-// A browser may still hold a copy of the page from its trial address, which has since moved.
-if (!$('earlier')) location.replace('../');
 const stage = $('water');
 const canvas = $('scene');
 const paint = canvas.getContext('2d');
@@ -35,11 +33,6 @@ function save() {
 let lines = [];
 function readSea() { try { lines = readLines(localStorage.getItem(SEA)); } catch { lines = []; } }
 readSea();
-// The timer that was the first page before keeps notes and sessions that this one has no place for.
-// Whoever has any finds the way back at the foot of the page.
-const earlier = read('in-flow-v3') ?? read('in-flow-v2');
-const underway = Boolean(earlier?.phase) && earlier.phase !== 'setup';
-const hasEarlier = underway || ['intention', 'firstStep', 'nextStep'].some(note => typeof earlier?.[note] === 'string' && earlier[note].trim());
 
 const shared = () => lines.filter(line => othersIn(line) > 0);
 function writeSea(change) {
@@ -152,8 +145,6 @@ function tell() {
   $('light').setAttribute('aria-label', lent ? 'Let the light come back' : light && !resting() ? 'Let the light follow the sky again' : hour >= 6 && hour < 18.6 ? 'Make it night here' : 'Make it day here');
   // The sea is there once something lies in it.
   $('places').lastElementChild.hidden = !lines.length && place !== 'lines';
-  $('earlier').hidden = !hasEarlier;
-  put($('earlier'), underway ? 'Your earlier session' : 'Earlier timer');
   for (const button of $('places').children) button.setAttribute('aria-pressed', String(button.dataset.to === place));
 
   const range = $('length');

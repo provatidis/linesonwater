@@ -1,4 +1,3 @@
-export const PRESETS = [15, 25, 45, 60, 120];
 
 export const freshState = () => ({
   version: 3,

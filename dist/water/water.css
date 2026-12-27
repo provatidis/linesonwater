@@ -110,18 +110,8 @@ h2 {
 #places button { position: relative; min-height: 48px; padding: 8px 16px 14px; }
 #places [aria-pressed=true]::after { content: ""; position: absolute; inset: auto 16px 7px; height: 3px; border-radius: 3px; background: var(--light); }
 
-footer {
-  display: flex;
-  justify-content: center;
-  gap: 26px;
-  padding: 0 max(5vw, 20px) calc(4px + env(safe-area-inset-bottom));
-  color: var(--soft);
-  font-size: .875rem;
-  visibility: hidden;
-}
-:is(.here, .together, .lines) footer { visibility: visible; }
-footer a { display: flex; align-items: center; gap: .35em; min-height: 44px; color: inherit; text-decoration: none; }
-footer a:hover { color: var(--ink); }
+/* Keeps the words clear of the edge of the screen. */
+footer { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 
 @media (max-width: 370px) {
   #go { padding: 12px 26px; }
@@ -155,7 +145,6 @@ main:has(noscript .without) { opacity: 1; }
 /* On its side, a phone has hardly any height: the words move beside the water's edge. */
 @media (max-height: 520px) and (orientation: landscape) {
   main { grid-template-rows: auto minmax(140px, 1fr) auto auto; }
-  footer { justify-content: start; }
   #low { grid-template-columns: 1fr auto; justify-items: start; text-align: left; gap: 2px 24px; align-items: center; }
   .hint { min-height: 52px; max-width: 60ch; }
   .say, .acts { justify-content: start; }

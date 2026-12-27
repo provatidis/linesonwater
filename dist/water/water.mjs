@@ -377,8 +377,22 @@ let open = place === 'lines' ? 1 : 0;
 // whole river. So what is still there is the share of the time that is left, however short it is.
 let letGoAt = -Infinity;
 let gone = 0;
+// How calm the water is. While you stay it settles, and when the bell rings the moon lies whole in
+// it. A touch on the water moves it for a moment.
+let still = .4;
+let stir = 0;
+let stirredAt = -Infinity;
+let moonlit = 1;
+for (const type of ['pointerdown', 'pointermove']) stage.addEventListener(type, event => { if ((type === 'pointerdown' || event.buttons) && !event.target.closest('button')) stirredAt = performance.now(); });
+const calmness = here => ({ staying: .25 + .75 * settled(session), paused: .25 + .75 * settled(session), felt: 1, told: .8, lines: 1 }[here] ?? .4);
 function move(seconds, here, full) {
   const ease = slowness => stillness.matches ? 1 : 1 - Math.exp(-seconds / slowness);
+  const stirring = !stillness.matches && performance.now() - stirredAt < 350;
+  stir += (Number(stirring) - stir) * ease(stirring ? .2 : 2.4);
+  still += (calmness(here) - still) * ease(2.5);
+  // Where lines from the past lie on the water, the moon makes room for them. In the sea it is whole,
+  // so that nothing of it could be taken for a line.
+  moonlit += (({ lines: .4, together: .6 }[here] ?? 1) - moonlit) * ease(1);
   // While you stay the river slows down to the pace of your line, and a pause holds it.
   pace += (({ staying: 2, paused: 0, lines: .8 }[here] ?? full / 34) - pace) * ease(here === 'paused' ? .5 : 3);
   if (!stillness.matches) flow += pace * seconds;
@@ -414,7 +428,7 @@ function draw(clock) {
   const staying = here === 'staying' ? shown : 0;
   const quiet = 1 - .8 * staying;
   const touched = stillness.matches ? Infinity : clock - touchedAt / 1000;
-  drawSky(paint, water, { colours, hour, moon: moonAge(Date.now()), south: where.north < 0, touched }, time, quiet);
+  drawSky(paint, water, { colours, hour, moon: moonAge(Date.now()), south: where.north < 0, touched, still: still * (1 - .6 * stir), moonlit }, time, quiet);
   const { x, y } = lightPlace(water, hour);
   $('light').style.left = `${Math.round(x)}px`;
   $('light').style.top = `${Math.round(Math.min(y, horizon - 14))}px`;
@@ -469,7 +483,7 @@ function keepPicture() {
   const context = card.getContext('2d');
   context.scale(4, 4);
   const water = { width: 400, height: 500, edge: 26, horizon: 130, near: 420 };
-  drawSky(context, water, { colours, hour, moon: moonAge(Date.now()), south: where.north < 0 }, 2);
+  drawSky(context, water, { colours, hour, moon: moonAge(Date.now()), south: where.north < 0, still: 1, moonlit: .4 }, 2);
   drawSea(context, water, lines, { light: colours.light, time: 2 });
   context.setTransform(1, 0, 0, 1, 0, 0);
   savePicture(card, Date.now(), css(colours.light, .7));

@@ -83,8 +83,21 @@ export function createSky(then = null) {
   let speed = 10;
   let others = 1; // homes on the far bank with a light on: one for each person who is here
   let homes = 1;
+  // The water settles while you sit, until the moon lies whole in it. A touch moves it for a moment.
+  let still = .4;
+  let stir = 0;
+  let stirredAt = -Infinity;
+  let moonlit = .7;
+  for (const id of ['water', 'night']) {
+    for (const type of ['pointerdown', 'pointermove']) $(id).addEventListener(type, event => { if (type === 'pointerdown' || event.buttons) stirredAt = performance.now(); });
+  }
   function move(seconds, width) {
     const ease = slowness => stillness.matches ? 1 : 1 - Math.exp(-seconds / slowness);
+    const stirring = !stillness.matches && performance.now() - stirredAt < 350;
+    stir += (Number(stirring) - stir) * ease(stirring ? .2 : 2.4);
+    if (course) still = .25 + .75 * Math.min(1, Math.max(0, (Date.now() - course.from) / (course.to - course.from)));
+    else still += ((document.body.dataset.view === 'asking' || inSea() ? 1 : .4) - still) * ease(2.5);
+    moonlit += ((course || document.body.dataset.view === 'asking' ? .9 : inSea() ? .4 : .7) - moonlit) * ease(1);
     open = open === null ? Number(inSea()) : open + (Number(inSea()) - open) * ease(1);
     if (Math.abs(open - Math.round(open)) < .004) open = Math.round(open);
     homes += (others - homes) * ease(1.5);
@@ -119,7 +132,7 @@ export function createSky(then = null) {
     }
     paint.setTransform(density, 0, 0, density, 0, 0);
     const time = stillness.matches ? 2 : clock;
-    drawSky(paint, water, { colours, hour, moon: moonAge(then?.time ?? Date.now()), south: where.north < 0, touched: stillness.matches ? Infinity : clock - touchedAt / 1000 }, time, .8);
+    drawSky(paint, water, { colours, hour, moon: moonAge(then?.time ?? Date.now()), south: where.north < 0, touched: stillness.matches ? Infinity : clock - touchedAt / 1000, still: still * (1 - .6 * stir), moonlit }, time, .8);
     drawBank(paint, water, colours, { open, homes, hour, time });
     drawCurrent(paint, water, { middle: horizon + (near - horizon) * .62, flow, colour: colours.light, time, strength: 1 - .65 * open });
     const { x, y } = lightPlace(water, hour);
@@ -155,7 +168,7 @@ export function createSky(then = null) {
     backdrop(context, water, sit) {
       const at = hourOf(sit);
       const painted = coloursAt(at);
-      drawSky(context, water, { colours: painted, hour: at, moon: moonAge(sit.time), south: where.north < 0 }, 2, .55);
+      drawSky(context, water, { colours: painted, hour: at, moon: moonAge(sit.time), south: where.north < 0, still: 1, moonlit: .4 }, 2, .55);
       return { light: css(painted.light), water: css(painted.water) };
     },
   };

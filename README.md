@@ -104,7 +104,7 @@ The checks cover duration validation, timed and open-ended sessions, gentle and 
 They are in `dist/water/`.
 
 - `water.mjs`: every moment of a stay, its words, and what a touch does
-- `scene.mjs`: the sky, the water and the lines. The sun and the moon breathe slowly. A touch on them brings the night or the day; during a stay that happens without words and lasts until the stay is over.
+- `scene.mjs`: the sky, the water and the lines. The sun and the moon breathe slowly. The moon lies in the water in slices that part and close with its ripples. While you stay the water settles, and when the bell rings the moon is whole. A touch on the water moves it for a moment. A touch on them brings the night or the day; during a stay that happens without words and lasts until the stay is over.
 - `hours.mjs`: the colours of the day. The sun rises and sets with the real one, worked out from the browser's time zone, and the moon has tonight's shape. Location is never asked for.
 - `river.mjs`: the current, how a line is carried past, and the far bank, which opens where the river meets the sea. After dark there are homes on it with a light on: one on the first page, and in a sit one for each of the others who are there. Nobody is told.
 - `measure.mjs`: how long a drawn line is, and how lengths are said

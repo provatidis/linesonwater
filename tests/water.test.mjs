@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { coloursAt, brightness, skyHour, moonAge, moonlight } from '../dist/water/hours.mjs';
 import { OPEN, STEPS, stepOf, share, neat, drawnLength, drawnFelt, lengthText, spanOf, reach, feltText, memoryOf, whenText } from '../dist/water/measure.mjs';
-import { placeInSea, lineAt, breath } from '../dist/water/scene.mjs';
+import { placeInSea, lineAt, breath, moonInWater } from '../dist/water/scene.mjs';
 import { carried } from '../dist/water/river.mjs';
 import { sunrise, noonNear, placeOf } from '../dist/sit/dawn.mjs';
 
@@ -70,6 +70,24 @@ for (const line of [{ from: 0, to: 366 }, { from: 24, to: 131 }, { from: 390, to
     const { from, to } = carried(line, gone);
     assert.ok(Math.abs(to - from - (line.to - line.from)) < 1e-9 && to > carried(line, gone + .1).to, `Carried evenly at ${gone}`);
     assert.ok(Math.abs(to / line.to - (1 - gone)) < .07, `What is left at ${gone}`);
+  }
+}
+
+// In still water the moon lies whole, with as much light as it has in the sky, and moving water
+// parts it. Whatever the water does, its light stays close to where the moon is.
+const heights = Array.from({ length: 200 }, (_, i) => (i + .5) / 200);
+for (const age of [.03, .12, .25, .4, .5, .6, .75, .97]) {
+  for (const time of [0, 3.7, 60, 4321]) {
+    const wide = still => heights.map(v => moonInWater(v, age, still, time)).map(([near, far]) => far - near);
+    const lit = wide(1).reduce((sum, width) => sum + width, 0) / 200 / (Math.PI / 2);
+    assert.ok(Math.abs(lit - (1 - Math.cos(age * Math.PI * 2)) / 2) < .01, `Light of the moon at ${age}`);
+    assert.ok(wide(1).every(width => width > 0) && wide(.25).some(width => width === 0), `Whole or parted at ${age}`);
+    for (const still of [0, .25, .6, .9, 1]) {
+      for (const v of heights) {
+        const [near, far] = moonInWater(v, age, still, time);
+        assert.ok(near <= far && near > -1.8 && far < 1.8, `The moon keeps its place at ${age}, ${still}`);
+      }
+    }
   }
 }
 

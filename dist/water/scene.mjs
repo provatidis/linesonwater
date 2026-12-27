@@ -17,8 +17,9 @@ export function breath(time) {
 
 // The sky, the sun or the moon, and their light on the water. The light lies there as light and
 // never as strokes, because every line on this water is a person. `touched` is how many seconds
-// ago somebody touched the sun or the moon, which answers at once with a widening ring.
-export function drawSky(g, { width, height, horizon, near }, { colours, hour, moon, south = false, touched = Infinity }, time, quiet = 1) {
+// ago somebody touched the sun or the moon, which answers at once with a widening ring. `still` is
+// how calm the water is, from 0 to 1, and `moonlit` how clearly the moon lies in it.
+export function drawSky(g, { width, height, horizon, near }, { colours, hour, moon, south = false, touched = Infinity, still = .5, moonlit = quiet }, time, quiet = 1) {
   const { high, low, water, light } = colours;
   let paint = g.createLinearGradient(0, 0, 0, horizon);
   paint.addColorStop(0, css(high));
@@ -70,13 +71,17 @@ export function drawSky(g, { width, height, horizon, near }, { colours, hour, mo
   g.fillStyle = paint;
   g.fillRect(0, horizon, width, height - horizon);
 
+  if (!day) {
+    drawMoonInWater(g, { width, height, horizon, near }, { x, y, radius, light, age: moon, south, still, full, strength: moonlit * (.3 + .7 * moonlight(moon)) }, time);
+    return;
+  }
+
   // Many glints near the horizon, fewer and wider apart as they come closer.
   g.fillStyle = css(light);
-  const strength = quiet * (day ? 1 : .25 + .75 * moonlight(moon));
   for (let i = 0; i < 110; i += 1) {
     const aside = scatter(i, 311.7);
     const down = scatter(i, 127.1) ** 1.7;
-    g.globalAlpha = (1 - down) ** 1.1 * (.18 + .67 * (.5 + .5 * Math.sin(time * (.7 + aside) + i * 2.4))) * strength;
+    g.globalAlpha = (1 - down) ** 1.1 * (.18 + .67 * (.5 + .5 * Math.sin(time * (.7 + aside) + i * 2.4))) * quiet;
     g.beginPath();
     g.arc(x + (aside * 2 - 1) * radius * (.42 + down * 1.35), horizon + 4 + down * (near - horizon) * .86, .8 + down * 1.7, 0, TAU);
     g.fill();
@@ -111,6 +116,76 @@ function drawMoon(g, x, y, radius, age, south, sky) {
   g.beginPath();
   g.arc(0, 0, radius, -Math.PI / 2, Math.PI / 2);
   g.ellipse(0, 0, Math.abs(edge) * radius, radius, 0, Math.PI / 2, -Math.PI / 2, edge > 0);
+  g.fill();
+  g.restore();
+}
+
+// Where the moon lies in the water at one height of its reflection, `v` from 0 at the top to 1:
+// the left and the right end of its light, in radii from its middle. Slow ripples come towards you
+// and part the light. The calmer the water, the thinner the gaps, and in still water the moon is whole.
+export function moonInWater(v, age, still, time) {
+  const loose = 1 - still;
+  const chord = Math.sqrt(Math.max(0, 1 - (v * 2 - 1) ** 2));
+  const dark = Math.cos(age * TAU) * chord; // up to here the moon has no light of its own
+  const ripple = .5 + .5 * Math.sin(TAU * v * (7.6 - 2.4 * v) - time * .7);
+  const parted = Math.min(1, loose * 5) * Math.min(1.3, .25 + (1.6 + loose) * v);
+  const half = (chord - dark) / 2 * Math.sqrt(Math.max(0, 1 - parted * ripple ** (1.1 + 6 * still))) * (1 + .3 * loose * v);
+  const middle = (chord + dark) / 2;
+  const sway = (Math.sin(v * 9 - time * .8) * .7 + Math.sin(v * 17 + time * .5) * .3) * (.012 + .26 * loose * (.15 + v));
+  return [middle + sway - half, middle + sway + half];
+}
+
+function drawMoonInWater(g, { width, height, horizon, near }, { x, y, radius, light, age, south, still, full, strength }, time) {
+  const loose = 1 - still;
+  const top = horizon + (horizon - y) * 1.05 - radius * .8;
+  const tall = radius * 2.1 * (1 + 1.3 * loose);
+  g.save();
+  g.beginPath();
+  g.rect(0, horizon, width, height - horizon);
+  g.clip();
+
+  // The glow around it breathes with the moon.
+  const wide = radius * (3 + .85 * full);
+  g.save();
+  g.translate(x, top + tall / 2);
+  g.scale(1, 1 + 1.3 * loose);
+  const glow = g.createRadialGradient(0, 0, 0, 0, 0, wide);
+  for (const [at, part] of [[0, 1], [.2, .72], [.4, .4], [.6, .17], [.8, .045], [1, 0]]) glow.addColorStop(at, css(light, (.2 + .14 * full) * strength * part));
+  g.fillStyle = glow;
+  g.fillRect(-wide, -wide, wide * 2, wide * 2);
+  g.restore();
+
+  // Glimmers on the way to you. They grow quiet with the water.
+  const from = top + tall + 2;
+  const way = Math.max(0, near - from);
+  const many = Math.min(40, Math.round(way / 5));
+  g.fillStyle = css(light);
+  for (let i = 0; i < many; i += 1) {
+    const down = ((i + scatter(i, 127.1)) / many) ** 1.15;
+    const at = from + down * way;
+    const close = (at - horizon) / (near - horizon);
+    const swell = .5 + .5 * Math.sin(time * (.5 + .4 * scatter(i, 17.3)) + i * 2.4);
+    g.globalAlpha = Math.min(1, strength * (1 - down) ** 1.3 * (.12 + .62 * swell) * (.35 + .65 * loose));
+    g.beginPath();
+    g.ellipse(x + (scatter(i, 311.7) * 2 - 1) * radius * (.27 + 1.2 * down) + Math.sin(time * .4 + i * 1.3) * (1 + 3 * close), at, radius * (.1 + .34 * close) * (.6 + .8 * scatter(i, 53.9)) * (.7 + .3 * swell), .7 + 1.5 * close, 0, 0, TAU);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  const fade = g.createLinearGradient(0, top, 0, top + tall);
+  for (const [at, clear] of [[0, .86], [.35, .62 + .24 * still], [1, .3 + .5 * still]]) fade.addColorStop(at, css(light, Math.min(1, strength * clear)));
+  g.fillStyle = fade;
+  const side = (age > .5) !== south ? -1 : 1;
+  const steps = Math.ceil(tall * 1.5);
+  const back = [];
+  g.beginPath();
+  for (let k = 0; k <= steps; k += 1) {
+    const [near, far] = moonInWater(k / steps, age, still, time);
+    const at = top + tall * k / steps;
+    g.lineTo(x + radius * 1.05 * side * near, at);
+    back.push([x + radius * 1.05 * side * far, at]);
+  }
+  while (back.length) g.lineTo(...back.pop());
   g.fill();
   g.restore();
 }

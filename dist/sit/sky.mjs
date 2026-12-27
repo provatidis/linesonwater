@@ -12,7 +12,7 @@ const SUNRISE = 6;
 const RISEN = 6.5;
 const stored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 
-// The sky of the first page over a sit. It follows the sky outside, goes dark when the bell rings,
+// The sky of the first page over a sit. It follows the sky outside, turns to night when the bell rings,
 // and in a sit at dawn the sun rises in it. Over a sit that was `then`, it keeps the light of that hour.
 export function createSky(then = null) {
   const stage = document.querySelector('main');
@@ -110,9 +110,10 @@ export function createSky(then = null) {
   function frame(at) {
     requestAnimationFrame(frame);
     if (told !== inSea()) { told = inSea(); dirty = true; }
-    // Behind the dark there is nothing to see, so the sky rests there, and at dawn it moves slowly.
-    const pace = !course || sweep || $('night').classList.contains('stirred') ? 30 : course.dawn ? 90 : Infinity;
-    if (at - last < (stillness.matches && !sweep ? Infinity : pace) && !dirty) return;
+    // During a sit everything moves so slowly that fewer pictures are enough, and a phone lasts longer.
+    const calm = course && !sweep && !$('night').classList.contains('stirred');
+    const pace = stillness.matches && !sweep ? (course ? 1000 : Infinity) : calm ? 60 : 30;
+    if (at - last < pace && !dirty) return;
     const passed = Math.min(.1, (at - last) / 1000);
     last = at;
     if (sweep) {

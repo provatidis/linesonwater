@@ -92,12 +92,14 @@ input:not([type=range]) {
 
 #announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* When the bell rings the sun goes down, the words leave, and the screen goes almost dark. When the
-   sit ends the light comes back slowly. */
+/* When the bell rings the sun goes down, the words leave, and the light fades so slowly that nobody
+   notices when. It never fades altogether: everyone's lines stay in sight. When the sit ends the
+   light comes back slowly. */
 #low { transition: opacity 3s 1.5s; }
 [data-view=sitting] :is(#low, header) { opacity: 0; transition: opacity 3s; }
 
 #night {
+  --dim: .55;
   position: fixed;
   inset: 0;
   z-index: 2;
@@ -112,20 +114,20 @@ input:not([type=range]) {
   pointer-events: none;
   transition: visibility 0s 7s;
 }
-#night::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #02090c; opacity: 0; transition: opacity 7s ease, background-color 1.2s ease; }
+#night::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #02090c; opacity: 0; transition: opacity 7s ease, background-color 7s ease; }
 [data-view=sitting] #night { visibility: visible; pointer-events: auto; transition: none; }
-[data-view=sitting] #night::before { opacity: .97; transition: opacity 9s ease 4s, background-color 1.2s ease; }
+[data-view=sitting] #night::before { opacity: var(--dim); transition: opacity var(--dusk) ease-in-out, background-color var(--again) ease-in-out; }
 #night button { min-height: 52px; padding: 14px 18px; color: var(--soft); opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 #night.stirred button, #night button:focus-visible { opacity: 1; pointer-events: auto; }
-/* A touch lets you see how far the lines have gone. */
-#night.stirred::before { background: #02090c80; }
+/* A touch, or waking the phone, brings the light back for a moment. Then it fades again, slowly too. */
+#night.stirred::before { background: #02090c00; transition: opacity var(--dusk) ease-in-out, background-color 1.2s ease; }
 
-/* In a sit at dawn the dark lifts again over its whole length, and behind it the sun rises. */
+/* In a sit at dawn the dark lifts again over the rest of it, and behind it the sun rises. */
 [data-view=sitting].dawn #night::before {
-  animation: darken 9s ease 4s backwards, lift calc(var(--length) - 13s) cubic-bezier(.5, 0, .8, .6) 13s forwards;
+  animation: darken var(--dusk) ease-in-out backwards, lift calc(var(--length) - var(--dusk)) cubic-bezier(.5, 0, .8, .6) var(--dusk) forwards;
 }
-@keyframes darken { from { opacity: 0; } to { opacity: .97; } }
-@keyframes lift { from { opacity: .97; } to { opacity: 0; } }
+@keyframes darken { from { opacity: 0; } to { opacity: var(--dim); } }
+@keyframes lift { from { opacity: var(--dim); } to { opacity: 0; } }
 
 @media (max-width: 370px) {
   .go { padding: 12px 22px; }

@@ -1,11 +1,11 @@
 import { SEATS, voices, closing, greeting, strike } from './bell.mjs';
 import { createSea } from './sea.mjs';
 import { createHum } from './hum.mjs';
-import { createWater } from './water.mjs?4';
-import { createSky } from './sky.mjs?4';
+import { createWater } from './water.mjs?5';
+import { createSky } from './sky.mjs?5';
 import { STEPS, drawnLength, share } from '../water/measure.mjs';
 import { joinRelay } from './relay.mjs';
-import { receive } from './gift.mjs?4';
+import { receive } from './gift.mjs?5';
 import { ownDawn, keepDawn, dawnOn, dawnNow, journeyOf } from './dawn.mjs';
 import { makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, isWord, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
 import { $, write, show, dayText, openSound, float, share as send, remind, savePicture } from './page.mjs';
@@ -480,6 +480,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     if (!seated || kept) return;
     if (document.hidden) { if (clock() < ending) relay.hold(); return; }
     if (clock() < ending) {
+      if (view === 'sitting') stir();
       if (!mayDarken()) stayAwake();
       audio?.resume().then(compose, () => {});
     } else {
@@ -520,9 +521,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     update();
     $('dawn-by-hand').scrollIntoView({ block: 'nearest' });
   }
+  // The light takes two minutes to fade when the sit begins, and less after a touch. A sit of a few
+  // minutes has its own measure.
+  for (const [name, time] of [['length', seconds], ['dusk', Math.min(120, seconds * .4)], ['again', Math.min(45, seconds * .25)]]) document.body.style.setProperty(`--${name}`, `${time}s`);
   if (dawn) {
     document.body.classList.add('dawn');
-    document.body.style.setProperty('--length', `${seconds}s`);
     $('dawn-help').hidden = false;
     $('find-dawn').addEventListener('click', () => {
       if (!navigator.geolocation) { byHand('lost'); return; }
@@ -731,8 +734,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
         : next === 'over' ? ''
         : reached === false ? "You can't sense the others right now. The sit still begins on time."
         : next === 'here' && !audio ? 'Sound is unavailable in this browser. The sit will still begin and end on time.'
-        : next === 'here' && sleeps ? 'Keep this page open, with the sound on. Your phone may go to sleep while you sit. Wake it and touch the screen to see what is left, to change the sound or to leave.'
-        : next === 'here' ? 'Keep this page open, with the sound on. The screen will go dark. Touch it to see what is left, to change the sound or to leave.' : '');
+        : next === 'here' && sleeps ? 'Keep this page open, with the sound on. The light fades slowly, and your phone may go to sleep. Wake it or touch the water to see what is left, to change the sound or to leave.'
+        : next === 'here' ? 'Keep this page open, with the sound on. The light fades slowly. Touch the water to see what is left, to change the sound or to leave.' : '');
     }
     $('remind').hidden = next !== 'arriving' || startsAt - now < 1800000;
     if (dawn) {

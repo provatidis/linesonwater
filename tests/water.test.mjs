@@ -184,6 +184,20 @@ assert.ok(read('index.html').includes(`rel="canonical" href="${ADDRESS}"`));
 assert.ok(!/rel="canonical"|property="og:url"/.test(read('sit/index.html')), 'A sit is shared by its own link');
 assert.ok(read('sit/page.mjs').includes("'linesonwater.com'"), 'Pictures say where they come from');
 
+// During a sit the light fades, but never so far that the lines of the others are lost.
+{
+  const look = read('sit/look.css');
+  const dim = Number(look.match(/--dim: ([\d.]+);/)[1]);
+  const night = coloursAt(22.6);
+  const dimmed = colour => colour.map((part, i) => part * (1 - dim) + [2, 9, 12][i] * dim);
+  assert.ok(look.includes('background: #02090c;') && dim > .3);
+  const theirs = night.light.map((part, i) => part * .56 + night.water[i] * .44);
+  assert.ok(contrast(dimmed(night.light), dimmed(night.water)) >= 3, 'Your own line in the dusk');
+  assert.ok(contrast(dimmed(theirs), dimmed(night.water)) >= 1.8, `The lines of the others in the dusk: ${contrast(dimmed(theirs), dimmed(night.water))}`);
+  // Everything that covers the water is as deep as that, and nothing is deeper.
+  assert.deepEqual([...look.matchAll(/#night::before \{[^}]*?[ ;]opacity: ([^;]+);/g)].map(([, depth]) => depth), ['0', 'var(--dim)']);
+}
+
 // A phone may only sleep through a sit where its bell has been heard from a dark screen.
 {
   const [android, iphone] = ['onAndroid', 'onIPhone'].map(name => new RegExp(read('sit/sit.mjs').match(new RegExp(`const ${name} = /(.+?)/\\.test`))[1]));

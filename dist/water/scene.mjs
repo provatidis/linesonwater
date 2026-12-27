@@ -87,7 +87,9 @@ export function drawSky(g, { width, height, horizon, near }, { colours, hour, mo
 export function lightPlace({ width, horizon }, hour) {
   const { day, way } = lightAt(hour);
   const radius = Math.min(46, width * .085) * (day ? 1 : .62);
-  return { day, radius, x: width * (.14 + .72 * way), y: horizon - Math.sin(way * Math.PI) * horizon * .34 + radius * .25 };
+  // It comes up from under the horizon and goes down behind it.
+  const under = Math.max(0, 1 - Math.min(way, 1 - way) / .03);
+  return { day, radius, x: width * (.14 + .72 * way), y: horizon - Math.sin(way * Math.PI) * horizon * .34 + radius * (.25 + under) };
 }
 
 // Tonight's own moon. The part without sunlight is only just there.

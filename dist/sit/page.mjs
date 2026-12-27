@@ -82,7 +82,7 @@ export function savePicture(card, startsAt, ink = '#6f7b98') {
   const context = card.getContext('2d');
   context.textAlign = 'center';
   context.fillStyle = ink;
-  context.font = `${Math.round(card.width * .0215)}px Arial, Helvetica, sans-serif`;
+  context.font = `${Math.round(card.width * .0215)}px Commissioner, Arial, Helvetica, sans-serif`;
   context.fillText('provatidis.com/inflow', card.width / 2, card.height - card.width * .034);
   card.toBlob(async blob => {
     const file = new File([blob], `lines-on-water-${new Date(startsAt).toISOString().slice(0, 10)}.png`, { type: 'image/png' });

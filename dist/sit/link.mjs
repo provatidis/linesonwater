@@ -1,5 +1,6 @@
 import { SEATS } from './bell.mjs';
 
+// Only for copies of the sit page that a browser still holds from before it was drawn on.
 export const LENGTHS = [1, 10, 20, 30, 45, 60];
 
 // How many days a line stays on the water for those who come later. The relay keeps the same count.

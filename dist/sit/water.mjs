@@ -2,7 +2,11 @@ import { voice } from './bell.mjs';
 import { LINES_STAY } from './link.mjs';
 
 const TAU = Math.PI * 2;
+const LETTERS = 'Commissioner, Optima, Candara, sans-serif';
 const YOU = 'you';
+// As on the first page: a little water on both sides, and never wider than a line can be read.
+const MARGIN = 24;
+const WIDEST = 720;
 
 // Everyone in a sit as lines on the water. Yours is the middle one, and the others lie around it.
 // Before you take your seat it only waits for you, faintly, unless it is `lit`.
@@ -17,6 +21,10 @@ export function createWater(container, canvas, { lit = false } = {}) {
   let rungAt = -Infinity;
   let felt = null;
   let feltMix = 0;
+  let drawn; // your own line while you draw it: a share of the width, or null until you begin
+  let drawnLength = 0;
+  let drawnMix = 0;
+  let waiting = lit ? 0 : 1;
   let lastFrame = performance.now();
 
   function createLine(seat) {
@@ -56,6 +64,10 @@ export function createWater(container, canvas, { lit = false } = {}) {
       pool[key] += (target[key] - pool[key]) * (pool.width ? ease(closing ? .06 : .7) : 1);
     }
     feltMix += ((felt ? 1 : 0) - feltMix) * ease(1.1);
+    // A line follows the finger closely, and gives way slowly to what comes after it.
+    drawnMix += ((drawn == null ? 0 : 1) - drawnMix) * ease(drawn == null ? 1.1 : .12);
+    if (drawn != null) drawnLength += (drawn - drawnLength) * (drawnMix < .05 ? 1 : ease(.05));
+    waiting += ((drawn === null || (order[0] === YOU && !lit) ? 1 : 0) - waiting) * ease(.5);
     for (const [seat, line] of lines) {
       const index = order.indexOf(seat);
       line.here = index >= 0;
@@ -77,11 +89,11 @@ export function createWater(container, canvas, { lit = false } = {}) {
     return since < 0 ? 0 : Math.min(1, since / .12) * Math.exp(-since * 4.2 / line.ring);
   }
 
-  function draw(context, area, shape, { now, still, mix, accent, muted, scale = 1, margin = 12 }) {
+  function draw(context, area, shape, { now, still, mix, light, soft, scale = 1 }) {
     const time = still ? 0 : now / 1000;
     const bottom = 26 * scale * mix;
     const middle = (area.height - bottom) / 2;
-    const span = Math.min(area.width - margin * 2 * scale, 640 * scale);
+    const span = Math.min(area.width - MARGIN * 2 * scale, WIDEST * scale);
     const edge = (area.width - span) / 2;
     const longest = felt ? Math.max(felt.actual, ...felt.answers.values()) * 1.06 : 1;
     const swell = Math.min(11 * scale, shape.spacing * .4) * (1 - .45 * mix);
@@ -89,24 +101,26 @@ export function createWater(container, canvas, { lit = false } = {}) {
     context.lineJoin = 'round';
 
     if (mix > .01 && felt) {
+      // The time it was stands as a row of small lights, because every line here is a person.
       const x = edge + felt.actual / longest * span;
-      context.globalAlpha = mix * .55;
-      context.strokeStyle = muted;
-      context.lineWidth = scale;
-      context.setLineDash([2 * scale, 6 * scale]);
+      context.globalAlpha = mix * .8;
+      context.strokeStyle = light;
+      context.lineWidth = 2.4 * scale;
+      context.setLineDash([0, 9 * scale]);
       context.beginPath();
       context.moveTo(x, 6 * scale);
       context.lineTo(x, area.height - bottom);
       context.stroke();
       context.setLineDash([]);
       context.globalAlpha = mix;
-      context.fillStyle = muted;
-      context.font = `${13 * scale}px Arial, Helvetica, sans-serif`;
-      context.textAlign = x > area.width - 70 * scale ? 'right' : 'center';
-      context.fillText(felt.label, Math.min(x, area.width - 8 * scale), area.height - 6 * scale);
+      context.fillStyle = soft;
+      context.font = `${15 * scale}px ${LETTERS}`;
+      const half = context.measureText(felt.label).width / 2;
+      context.textAlign = 'center';
+      context.fillText(felt.label, Math.max(half + 8 * scale, Math.min(x, area.width - half - 8 * scale)), area.height - 5 * scale);
     }
 
-    context.strokeStyle = accent;
+    context.strokeStyle = light;
     for (const [seat, line] of lines) {
       if (line.presence < .01 || line.offset === null) continue;
       const you = seat === order[0];
@@ -114,8 +128,10 @@ export function createWater(container, canvas, { lit = false } = {}) {
       const reach = Math.min(1, Math.abs(offset) / shape.half);
       const calmLength = shape.width * Math.sqrt(1 - reach * reach * .86) * (.7 + .3 * line.presence);
       const calmLeft = (area.width - calmLength) / 2 + Math.sin(line.seed * 3) * Math.min(9 * scale, shape.width * .02);
-      const length = calmLength + ((line.length ?? 0) / longest * span - calmLength) * mix;
-      const left = calmLeft + (edge - calmLeft) * mix;
+      const own = you ? drawnMix : 0;
+      const before = calmLength + (drawnLength * span - calmLength) * own;
+      const length = before + ((line.length ?? 0) / longest * span - before) * mix;
+      const left = calmLeft + (edge - calmLeft) * Math.max(own, mix);
       const base = middle + offset * shape.spacing;
       const ringing = energy(line, now);
       const chop = still ? 0 : line.stir * Math.min(9 * scale, 2 + shape.spacing * .4);
@@ -131,10 +147,10 @@ export function createWater(container, canvas, { lit = false } = {}) {
           + hum * Math.sin(along / length * Math.PI * line.waves);
         if (along) context.lineTo(x, y); else context.moveTo(x, y);
       }
-      const strength = seat === YOU && !lit ? .16 : Math.min(1, (you ? .88 : .34 * (1 - .7 * (ages.get(seat) ?? 0) / LINES_STAY)) + ringing * .5 + line.stir * .3);
+      const strength = Math.min(1, (you ? 1 - .72 * waiting : .56 * (1 - .6 * (ages.get(seat) ?? 0) / LINES_STAY)) + ringing * .4 + line.stir * .25);
       const silent = felt && !felt.answers.has(seat) ? 1 - .75 * mix : 1;
-      const answered = felt && felt.answers.has(seat) && !you ? 1 + .6 * mix : 1;
-      context.lineWidth = you ? 3.4 * scale : Math.max(1.5 * scale, Math.min(2.4 * scale, shape.spacing * .1));
+      const answered = felt && felt.answers.has(seat) && !you ? 1 + .3 * mix : 1;
+      context.lineWidth = you ? 4.2 * scale : Math.max(1.6 * scale, Math.min(2.6 * scale, shape.spacing * .1));
       context.globalAlpha = Math.min(1, line.presence * strength * silent * answered);
       context.stroke();
     }
@@ -150,7 +166,7 @@ export function createWater(container, canvas, { lit = false } = {}) {
     if (size.width && size.height) {
       settle(elapsed, stillness.matches);
       paint.clearRect(0, 0, size.width, size.height);
-      draw(paint, size, pool, { now, still: stillness.matches, mix: feltMix, accent: colour('--accent'), muted: colour('--muted') });
+      draw(paint, size, pool, { now, still: stillness.matches, mix: feltMix, light: colour('--light'), soft: colour('--soft') });
     }
     requestAnimationFrame(frame);
   }
@@ -188,32 +204,39 @@ export function createWater(container, canvas, { lit = false } = {}) {
     },
     // Lets every line take the length that the sit felt.
     showFelt(answers, actual, label) { felt = { answers, actual, label }; },
+    // Your own line as you draw it, from the left. null waits for you to begin, and without a share
+    // the line goes back among the others.
+    draw(share) { drawn = share; },
+    shareAt: x => (x - (size.width - Math.min(size.width - MARGIN * 2, WIDEST)) / 2) / Math.min(size.width - MARGIN * 2, WIDEST),
     acrossOf,
     heightOf(seat) {
       const index = Math.max(0, order.indexOf(seat));
       const shape = poolFor(order.length, size);
       return size.height / 2 + (placeOf(index) + shape.centre) * shape.spacing;
     },
-    picture({ title, detail, words = [] }) {
+    // `backdrop` paints the sky of that hour and says which light it gives.
+    picture({ title, detail, words = [], backdrop }) {
       const scale = 2;
       const card = document.createElement('canvas');
       card.width = 1080;
       card.height = 1350;
       const context = card.getContext('2d');
-      context.fillStyle = '#0c1120';
-      context.fillRect(0, 0, card.width, card.height);
-      const area = { width: 1080, height: 940 };
+      context.save();
+      context.scale(2.5, 2.5);
+      const { light, water } = backdrop(context, { width: 432, height: 540, horizon: 112, near: 440 });
+      context.restore();
+      const area = { width: 1080, height: 790 };
       const shape = poolFor(order.length, { width: area.width / scale - 50, height: area.height / scale });
       context.save();
-      context.translate(0, 110);
+      context.translate(0, 310);
       const scaled = { spacing: shape.spacing * scale, centre: shape.centre, half: shape.half, width: shape.width * scale };
-      draw(context, area, scaled, { now: performance.now(), still: true, mix: felt ? 1 : 0, accent: '#a6b6ff', muted: '#a4aec6', scale, margin: 50 });
+      draw(context, area, scaled, { now: performance.now(), still: true, mix: felt ? 1 : 0, light, soft: '#dbe7e4', scale });
       context.textAlign = 'center';
       context.lineJoin = 'round';
       context.lineWidth = 12;
-      context.strokeStyle = '#0c1120';
-      context.fillStyle = '#eaf0ff';
-      context.font = `${Math.max(24, Math.min(34, scaled.spacing * .9))}px Arial, Helvetica, sans-serif`;
+      context.strokeStyle = water;
+      context.fillStyle = '#f4f9f6';
+      context.font = `${Math.max(24, Math.min(36, scaled.spacing * .9))}px ${LETTERS}`;
       for (const [seat, word] of words) {
         const y = area.height / 2 + (placeOf(order.indexOf(seat)) + shape.centre) * scaled.spacing - 8;
         const x = area.width * acrossOf(seat);
@@ -222,13 +245,13 @@ export function createWater(container, canvas, { lit = false } = {}) {
       }
       context.restore();
       context.textAlign = 'center';
-      context.fillStyle = '#eaf0ff';
-      let titleSize = 46;
-      do context.font = `${titleSize}px Arial, Helvetica, sans-serif`; while (context.measureText(title).width > 940 && (titleSize -= 2) > 24);
-      context.fillText(title, 540, 1170);
-      context.fillStyle = '#a4aec6';
-      context.font = '30px Arial, Helvetica, sans-serif';
-      context.fillText(detail, 540, 1226);
+      context.fillStyle = '#f4f9f6';
+      let titleSize = 56;
+      do context.font = `300 ${titleSize}px ${LETTERS}`; while (context.measureText(title).width > 940 && (titleSize -= 2) > 24);
+      context.fillText(title, 540, 1180);
+      context.fillStyle = '#dbe7e4';
+      context.font = `31px ${LETTERS}`;
+      context.fillText(detail, 540, 1236);
       return card;
     },
   };

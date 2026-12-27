@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="water/letters-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="water/water.css">
+<script>try { document.documentElement.style.setProperty('--water', sessionStorage.getItem('in-flow-hue') ?? ''); } catch {}</script>
 <script type="module" src="water/water.mjs"></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
 <nav id="places" aria-label="Places"><button type="button" data-to="here">Alone</button><button type="button" data-to="together">Together</button><button type="button" data-to="lines">Your sea</button></nav>
 <button id="look" type="button">Show how long is left</button>
 </section>
-<footer><a href="https://provatidis.com/"><span aria-hidden="true">← </span>provatidis.com</a><a id="earlier" href="timer/" hidden>Earlier timer</a></footer>
+<footer><a id="earlier" href="timer/" hidden>Earlier timer</a></footer>
 <noscript><p class="without">The water here is drawn with JavaScript, which is switched off in this browser.</p></noscript>
 </main>
 </body>

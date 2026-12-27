@@ -2,113 +2,99 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c2a31">
 <meta name="robots" content="noindex">
 <title>Sit together — Lines on Water</title>
 <link rel="icon" type="image/svg+xml" href="../water/icon.svg">
-<script>
-(()=>{let t;try{t=localStorage.getItem('next-thirty-theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})();
-</script>
-<link rel="stylesheet" href="../styles.css">
-<link rel="stylesheet" href="sit.css">
-<script type="module" src="sit.mjs"></script>
+<link rel="preload" href="../water/letters-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../water/water.css">
+<link rel="stylesheet" href="look.css">
+<script>try { document.documentElement.style.setProperty('--water', sessionStorage.getItem('in-flow-hue') ?? ''); } catch {}</script>
+<script type="module" src="sit.mjs?2"></script>
 </head>
 <body>
+<main>
+<canvas id="scene" aria-hidden="true"></canvas>
 <header>
-<a class="brand" href="../"><svg viewBox="0 0 54 30" aria-hidden="true"><path d="M3 9q5-7 10 0t10 0t10 0"/><path d="M3 22q5-7 10 0t10 0t10 0t10 0t8-2"/></svg><span>Lines on Water</span></a>
+<h1><a href="../"><svg viewBox="0 0 54 30" aria-hidden="true"><path d="M3 9q5-7 10 0t10 0t10 0"/><path d="M3 22q5-7 10 0t10 0t10 0t10 0t8-2"/></svg>Lines on Water</a></h1>
 </header>
-<main class="sit">
-<div class="sit-intro">
-<h1 id="heading" tabindex="-1">Sit together.</h1>
-<p id="detail">Everyone in their own home, one bell.</p>
-<p id="wave" class="wave" hidden></p>
-</div>
+<button id="light" type="button" aria-pressed="false" aria-label="Change the light"></button>
+<div id="water"><canvas id="lines" aria-hidden="true"></canvas><div id="words"></div></div>
 
-<form id="make" class="make" novalidate>
-<fieldset>
-<legend class="field-title">How long?</legend>
-<div class="duration-options" id="lengths"></div>
-</fieldset>
-<fieldset>
-<legend class="field-title">When?</legend>
-<div class="duration-options" id="starts">
-<button type="button" data-start="2" aria-pressed="false">In 2 <span>min</span></button>
-<button type="button" data-start="10" aria-pressed="true">In 10 <span>min</span></button>
+<section id="low" aria-label="The sit">
+<div class="say"><button id="less" class="step" type="button" data-view="making" aria-label="A little shorter">−</button><h2 id="heading" tabindex="-1">Sit together</h2><button id="more" class="step" type="button" data-view="making" aria-label="A little longer">+</button></div>
+<p id="detail">Everyone in their own home, one bell.</p>
+<p id="wave" hidden></p>
+
+<form id="make" data-view="making" novalidate>
+<input id="length" class="unseen" type="range" min="0" step="1" aria-label="How long to sit">
+<div class="choice" role="group" aria-labelledby="starts-label">
+<p id="starts-label" class="small">When does it begin?</p>
+<div id="starts" class="tabs">
+<button type="button" data-start="2" aria-pressed="false">In 2 min</button>
+<button type="button" data-start="10" aria-pressed="true">In 10 min</button>
 <button type="button" data-start="time" aria-pressed="false">At a time</button>
 <button type="button" data-start="dawn" aria-pressed="false">At dawn</button>
 </div>
-<div id="time-field" class="time-field" hidden><label for="time">Your local time</label><input id="time" type="datetime-local" aria-describedby="time-error"></div>
-<div id="dawn-field" class="time-field" hidden><label for="morning">Which morning?</label><input id="morning" type="date" aria-describedby="dawn-note time-error">
-<p id="dawn-note" class="small-note">Everyone sits at their own sunrise, so the sit follows the light around the world. When it reaches you, the lines of those it reached before you are already there.</p></div>
+</div>
+<div id="time-field" class="field" hidden><label for="time">Your local time</label><input id="time" type="datetime-local" aria-describedby="time-error"></div>
+<div id="dawn-field" class="field" hidden><label for="morning">Which morning?</label><input id="morning" type="date" aria-describedby="dawn-note time-error">
+<p id="dawn-note" class="small">Everyone sits at their own sunrise, so the sit follows the light around the world. When it reaches you, the lines of those it reached before you are already there.</p></div>
 <p id="time-error" class="error" role="alert"></p>
-</fieldset>
-<div class="for-field">
-<label class="field-title" for="name">For someone? <span class="optional">Optional</span></label>
-<input id="name" type="text" maxlength="30" autocomplete="off" spellcheck="false" aria-describedby="name-note">
-<p id="name-note" class="small-note">Their name. Everyone you invite will see it, and afterwards you can send them the sit.</p>
-</div>
-<button type="submit" class="primary">Make the link</button>
+<div id="for-field" class="field" hidden><label for="name">Who is it for?</label><input id="name" type="text" maxlength="30" autocomplete="off" spellcheck="false" aria-describedby="name-note">
+<p id="name-note" class="small">Their name. Everyone you invite will see it, and afterwards you can send them the sit.</p></div>
+<div class="acts"><button type="submit" class="go">Make the link</button><button id="for" type="button" class="plain">For someone</button></div>
 </form>
+<nav class="tabs" data-view="making" aria-label="Places"><a href="../">Alone</a><a href="../#together" aria-current="true">Together</a><a id="to-sea" href="../#sea" hidden>Your sea</a></nav>
 
-<div id="water" class="water" hidden><canvas id="lines" aria-hidden="true"></canvas><div id="words" class="words"></div></div>
-
-<div id="controls" class="sit-controls" hidden>
-<div data-view="arriving begun over">
-<button id="take-seat" type="button" class="primary">Take your seat</button>
+<div id="sounds" class="choice" data-view="here" role="group" aria-labelledby="sounds-label">
+<p id="sounds-label" class="small">What would you like to hear while you sit?</p>
+<div class="tabs"><button id="with-sea" type="button" aria-pressed="true">The sea</button><button id="bell-only" type="button" aria-pressed="false">Only the bell</button></div>
 </div>
-<div data-view="here">
-<div id="sounds" class="sounds" role="group" aria-labelledby="sounds-label" hidden>
-<p id="sounds-label" class="small-note">What would you like to hear while you sit?</p>
-<div class="duration-options"><button id="with-sea" type="button" aria-pressed="true">The sea</button><button id="bell-only" type="button" aria-pressed="false">Only the bell</button></div>
+<div class="acts" data-view="arriving here begun over">
+<button id="take-seat" type="button" class="go" data-view="arriving begun over">Take your seat</button>
+<button id="share" type="button" class="plain" data-view="arriving here over">Share the link</button>
+<button id="stand" type="button" class="plain" data-view="here">Leave quietly</button>
 </div>
-</div>
-<div id="sharing" data-view="arriving here over">
-<button id="share" type="button" class="secondary">Share the link</button>
-<button id="remind" type="button" class="secondary" hidden>Add it to my calendar</button>
-</div>
+<button id="remind" type="button" class="quiet" data-view="arriving" hidden>Add it to my calendar</button>
 <div data-view="arriving over">
 <div id="dawn-help" hidden>
-<p id="find-note" class="small-note"><span id="find-text" role="status"></span> <button id="find-dawn" type="button">Find my own sunrise</button></p>
-<div id="dawn-by-hand" class="time-field" hidden><label for="own-dawn">When does the sun rise where you are?</label><input id="own-dawn" type="time"></div>
+<p id="find-note" class="small"><span id="find-text" role="status"></span> <button id="find-dawn" type="button">Find my own sunrise</button></p>
+<div id="dawn-by-hand" class="field" hidden><label for="own-dawn">When does the sun rise where you are?</label><input id="own-dawn" type="time"></div>
 </div>
-</div>
-<div data-view="here">
-<button id="stand" type="button" class="text-button">Leave quietly</button>
 </div>
 
 <form id="ask" data-view="asking" novalidate>
-<div class="gathering"><label for="felt">It felt like</label><output id="felt-text" for="felt">Slide to answer</output></div>
-<input id="felt" type="range" autocomplete="off">
-<button id="answer" type="submit" class="primary" disabled>That's how it felt</button>
+<input id="felt" class="unseen" type="range" autocomplete="off" aria-label="How long it felt">
+<div class="acts"><button id="answer" type="submit" class="go" disabled>That’s how it felt</button></div>
 </form>
 
-<div data-view="telling">
-<form id="word-form" class="word-form" novalidate>
-<label for="word"><span id="word-label">Leave one word</span> <span class="optional">Optional</span></label>
-<div class="word-row"><input id="word" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="word-note"><button type="submit" class="secondary">Let it float</button></div>
-<p id="word-note" class="small-note">It floats for a minute, then it's gone.</p>
+<div class="after" data-view="telling">
+<form id="word-form" class="field" novalidate>
+<label id="word-label" for="word">Leave one word, if you like</label>
+<div class="word-row"><input id="word" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="word-note"><button type="submit" class="plain">Let it float</button></div>
+<p id="word-note" class="small">It floats for a minute, then it's gone.</p>
 </form>
-<div id="giving" class="giving" hidden>
-<button id="give" type="button" class="primary"></button>
-<p class="small-note"><span id="give-note"></span> <a id="see-gift" target="_blank" rel="noopener">See it first</a></p>
+<div id="giving" hidden>
+<button id="give" type="button" class="go"></button>
+<p class="small"><span id="give-note"></span> <a id="see-gift" target="_blank" rel="noopener">See it first</a></p>
 </div>
-<button id="save-picture" type="button" class="primary">Save this sit as a picture</button>
-<p id="stay-note" class="small-note" hidden><span id="stay-text"></span> <button id="share-again" type="button">Share the link</button></p>
-</div>
-
-<div data-view="gift">
-<button id="hear" type="button" class="primary">Hear their bell</button>
-<button id="save-gift" type="button" class="secondary">Save as a picture</button>
-<button id="pass-on" type="button" class="text-button">Sit for someone yourself</button>
+<button id="save-picture" type="button" class="go">Keep a picture</button>
+<p id="stay-note" class="small" hidden><span id="stay-text"></span> <button id="share-again" type="button">Share the link</button></p>
 </div>
 
-<div data-view="telling over">
-<button id="another" type="button" class="text-button">Begin another</button>
+<div class="acts" data-view="gift">
+<button id="hear" type="button" class="go">Hear their bell</button>
+<button id="save-gift" type="button" class="plain">Keep a picture</button>
 </div>
-<p id="note" class="sit-note" role="status"></p>
-</div>
-<p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+<button id="pass-on" type="button" class="quiet" data-view="gift">Sit for someone yourself</button>
+<button id="another" type="button" class="quiet" data-view="telling over">Begin another</button>
+<p id="note" class="small" role="status"></p>
+</section>
+<p id="announcement" role="status" aria-live="polite"></p>
+<noscript><p class="without">The water here is drawn with JavaScript, which is switched off in this browser.</p></noscript>
 </main>
-<div id="night" class="night"><button id="quiet-sea" type="button" class="text-button" hidden>Quiet the sea</button><button id="leave" type="button" class="text-button">Leave quietly</button></div>
+<div id="night"><button id="quiet-sea" type="button" hidden>Quiet the sea</button><button id="leave" type="button">Leave quietly</button></div>
 </body>
 </html>

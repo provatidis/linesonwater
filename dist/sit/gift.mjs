@@ -1,5 +1,6 @@
 import { voices, strike } from './bell.mjs';
-import { createWater } from './water.mjs';
+import { createSky } from './sky.mjs';
+import { createWater } from './water.mjs?2';
 import { lengthText, peopleText, noonOn } from './link.mjs';
 import { $, write, show, dayText, openSound, float, savePicture } from './page.mjs';
 
@@ -16,13 +17,12 @@ export function receive({ startsAt, dawn, minutes, people }) {
   if (dawn) startsAt = noonOn(dawn);
   const day = dayText(startsAt).replaceAll(' ', '\u00a0');
 
-  $('make').hidden = true;
-  $('water').hidden = false;
-  $('controls').hidden = false;
   document.title = 'For you — Lines on Water';
-  write('heading', `${together}.`);
+  write('heading', together);
   write('detail', `${length} of silence, ${dawn ? 'around the dawn of' : 'on'} ${day}. The bright line is you.`);
   show('gift');
+  // It opens in the light of the hour in which they sat.
+  const sky = createSky({ time: startsAt, dawn });
 
   const water = createWater($('water'), $('lines'), { lit: true });
   const pause = Math.min(700, 6000 / seats.length);
@@ -48,6 +48,6 @@ export function receive({ startsAt, dawn, minutes, people }) {
     } else write('note', 'Sound is unavailable in this browser.');
     water.ring(tones);
   });
-  $('save-gift').addEventListener('click', () => savePicture(water.picture({ title: together, detail: `${length}, ${dawn ? 'around the dawn of ' : ''}${dayText(startsAt)}`, words }), startsAt));
+  $('save-gift').addEventListener('click', () => savePicture(water.picture({ title: together, detail: `${length}, ${dawn ? 'around the dawn of ' : ''}${dayText(startsAt)}`, words, backdrop: (context, place) => sky.backdrop(context, place, { time: startsAt, dawn }) }), startsAt, '#dbe7e4'));
   $('pass-on').addEventListener('click', () => { location.hash = 'for'; });
 }

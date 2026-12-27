@@ -111,9 +111,7 @@ assert.deepEqual([...kept].sort(), [...needed].sort());
 for (const path of kept) assert.ok(existsSync(new URL(path, base)), path);
 
 // The page asks nobody else for anything, and finds every part of itself.
-const home = '<a href="https://provatidis.com/">';
-assert.ok(html.includes(home), 'The foot of the page leads back to provatidis.com');
-for (const path of kept.filter(name => /^water\/.*\.(mjs|css)$/.test(name)).concat('index.html', 'sw.js')) assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(read(path).replace(home, '')), `${path} reaches outside`);
+for (const path of kept.filter(name => /^water\/.*\.(mjs|css)$/.test(name)).concat('index.html', 'sw.js')) assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(read(path)), `${path} reaches outside`);
 const ids = new Set([...html.matchAll(/ id="(\w+)"/g)].map(([, id]) => id));
 for (const [, id] of read('water/water.mjs').matchAll(/\$\('(\w+)'\)/g)) assert.ok(ids.has(id), `#${id}`);
 
@@ -121,5 +119,14 @@ for (const [, id] of read('water/water.mjs').matchAll(/\$\('(\w+)'\)/g)) assert.
 assert.ok(!html.includes('noindex'));
 for (const page of ['timer', 'sit', 'sea']) assert.match(read(`${page}/index.html`), /href="\.\.\/"/, `${page} leads back`);
 for (const [, to] of (html + read('water/water.mjs')).matchAll(/(?:href="|visit\(')((?:timer|sit)\/)/g)) assert.ok(existsSync(new URL(`${to}index.html`, base)), to);
+
+// The sit page finds every part of itself too, and leads back to the places of the first page.
+const sitPage = read('sit/index.html');
+const sitParts = new Set([...sitPage.matchAll(/ id="([\w-]+)"/g)].map(([, id]) => id));
+for (const path of ['sit/sit.mjs', 'sit/gift.mjs', 'sit/page.mjs', 'sit/sky.mjs']) {
+  for (const [, id] of read(path).matchAll(/(?:\$|write)\('([\w-]+)'/g)) assert.ok(sitParts.has(id), `${path} looks for #${id}`);
+}
+for (const [, path] of sitPage.matchAll(/(?:href|src)="([\w./-]+\.\w+)(?:\?\w+)?"/g)) assert.ok(existsSync(new URL(path, new URL('sit/', base))), path);
+for (const [, to] of sitPage.matchAll(/href="\.\.\/(#\w+)"/g)) assert.ok(read('water/water.mjs').includes(`'${to}'`), `${to} is a place on the first page`);
 
 console.log('Water checks passed.');

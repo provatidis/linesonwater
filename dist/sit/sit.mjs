@@ -1,40 +1,54 @@
 import { SEATS, voices, closing, greeting, strike } from './bell.mjs';
 import { createSea } from './sea.mjs';
 import { createHum } from './hum.mjs';
-import { createWater } from './water.mjs';
+import { createWater } from './water.mjs?2';
+import { createSky } from './sky.mjs';
+import { STEPS, drawnLength, share } from '../water/measure.mjs';
 import { joinRelay } from './relay.mjs';
-import { receive } from './gift.mjs';
+import { receive } from './gift.mjs?2';
 import { ownDawn, keepDawn, dawnOn, dawnNow, journeyOf } from './dawn.mjs';
-import { LENGTHS, makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, isWord, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
-import { $, write, show, dayText, openSound, float, share, remind, savePicture } from './page.mjs';
+import { makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, isWord, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
+import { $, write, show, dayText, openSound, float, share as send, remind, savePicture } from './page.mjs';
 
 const sit = fromHash(location.hash);
 const gift = fromGift(location.hash);
 const page = location.origin + location.pathname;
 addEventListener('hashchange', () => location.reload());
 
-const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-systemTheme.addEventListener('change', () => {
-  let saved;
-  try { saved = localStorage.getItem('next-thirty-theme'); } catch {}
-  if (saved !== 'light' && saved !== 'dark') document.documentElement.dataset.theme = systemTheme.matches ? 'dark' : 'light';
-});
-
 if (gift) receive(gift); else if (sit) attend(sit); else make();
 
 // Making a sit
 
 function make() {
+  // The width of the water is an hour, as on the first page.
+  const lengths = STEPS.filter(step => step <= 60);
   let minutes = 20;
   let start = '10';
-  $('lengths').innerHTML = LENGTHS.map(length => `<button type="button" data-length="${length}" aria-pressed="${length === minutes}">${length} <span>min</span></button>`).join('');
+  const sky = createSky();
+  const water = createWater($('water'), $('lines'), { lit: true });
+  show('making');
+  $('to-sea').hidden = !sky.past && !pastSits().length;
+  $('length').max = lengths.length - 1;
+  function choose(length) {
+    minutes = length;
+    water.draw(share(minutes));
+    write('heading', lengthText(minutes * 60));
+    $('length').value = lengths.indexOf(minutes);
+    $('length').setAttribute('aria-valuetext', lengthText(minutes * 60));
+  }
+  const by = steps => choose(lengths[Math.min(lengths.length - 1, Math.max(0, lengths.indexOf(minutes) + steps))]);
+  choose(minutes);
+  $('less').addEventListener('click', () => by(-1));
+  $('more').addEventListener('click', () => by(1));
+  $('length').addEventListener('input', () => choose(lengths[Number($('length').value)]));
+  onWater(water, () => true, across => choose(drawnLength(Math.min(1, across))));
   const press = (group, chosen) => group.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === chosen)));
-  $('lengths').addEventListener('click', event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    minutes = Number(button.dataset.length);
-    press($('lengths'), button);
-  });
+  function forSomeone() {
+    $('for-field').hidden = false;
+    $('for').hidden = true;
+    $('name').focus();
+  }
+  $('for').addEventListener('click', forSomeone);
   $('starts').addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -76,7 +90,22 @@ function make() {
     }
     location.hash = toHash(dawn ? makeDawn($('morning').value, minutes, name) : makeSit(startsAt, minutes, name));
   });
-  if (location.hash === '#for') $('name').focus();
+  if (location.hash === '#for') forSomeone();
+}
+
+// A finger or a mouse draws on the water, and one touch is enough for a line up to there.
+function onWater(water, may, draw) {
+  const zone = $('water');
+  const to = event => draw(water.shareAt(event.clientX - zone.getBoundingClientRect().left));
+  let from = null;
+  zone.addEventListener('pointerdown', event => { from = [event.clientX, event.clientY]; });
+  zone.addEventListener('pointermove', event => {
+    if (!from || !may()) return;
+    if (from !== true && Math.abs(event.clientX - from[0]) > 6) { from = true; zone.setPointerCapture(event.pointerId); }
+    if (from === true) to(event);
+  });
+  zone.addEventListener('pointerup', event => { if (from && from !== true && may()) to(event); from = null; });
+  zone.addEventListener('pointercancel', () => { from = null; });
 }
 
 // A day as a date field writes it, on the local calendar.
@@ -125,9 +154,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   // At dawn nobody's time runs on without you, so you always get the full length.
   const missed = () => clock() >= (dawn ? firstStart : firstEnding);
 
-  $('make').hidden = true;
-  $('water').hidden = false;
-  $('controls').hidden = false;
+  const sky = createSky();
+  if (sunrise?.sun === 'rises') sky.risesAt(sunrise.time);
   const water = createWater($('water'), $('lines'));
 
   let token;
@@ -186,7 +214,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     $('with-sea').setAttribute('aria-pressed', String(withSea));
     $('bell-only').setAttribute('aria-pressed', String(!withSea));
     write('quiet-sea', withSea ? 'Quiet the sea' : 'Bring back the sea');
-    $('sounds').hidden = $('quiet-sea').hidden = !audio;
+    $('sounds').hidden = !audio || view !== 'here';
+    $('quiet-sea').hidden = !audio;
   }
   function chooseSound(sea) {
     withSea = sea;
@@ -421,7 +450,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   addEventListener('pagehide', () => { rememberSitting(null); relay.goodbye(); });
 
   for (const button of [$('share'), $('share-again')]) {
-    button.addEventListener('click', () => share({
+    button.addEventListener('click', () => send({
       title: name ? `Sit for ${name}` : 'Sit together',
       text: passing() ? `${length} ${together}, each of us at our own sunrise, on ${dayText(noonOn(dawn))}.`
         : !missed() ? `${length} ${together}, ${when()}.` : `${length} ${together}, whenever you like. The lines of those who sat are still there.`,
@@ -435,6 +464,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
 
   function riseAt(found) {
     sunrise = keepDawn(id, found);
+    if (sunrise.sun === 'rises') sky.risesAt(sunrise.time);
     if (seated) return;
     startsAt = firstStart = found.time;
     ending = firstEnding = endsAt({ startsAt, minutes });
@@ -500,11 +530,17 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   Object.assign($('felt'), { min: range.min, max: range.max, step: range.step });
   $('felt').value = range.min;
   $('felt').setAttribute('aria-valuetext', 'Not answered yet');
+  let guess = null;
   $('felt').addEventListener('input', () => {
-    const text = lengthText(Number($('felt').value));
-    $('felt-text').textContent = text;
-    $('felt').setAttribute('aria-valuetext', text);
+    guess = Number($('felt').value);
+    water.draw(guess / range.max * share(60));
+    $('felt').setAttribute('aria-valuetext', lengthText(guess));
     $('answer').disabled = false;
+    update();
+  });
+  onWater(water, () => view === 'asking', across => {
+    $('felt').value = across / share(60) * range.max;
+    $('felt').dispatchEvent(new Event('input'));
   });
   // Someone who came late sat for less than the others, so their time is theirs alone.
   const late = () => seatedAt > startsAt + 60000;
@@ -527,10 +563,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   function tell() {
     const actual = lengthText(sat());
     water.showFelt(answers, sat(), actual);
+    water.draw();
     const different = new Set(answers.values()).size;
     // Coming back to a sit, the first thing to know is that others have been here since.
     const since = kept ? [...echoes.keys()].filter(seat => !kept.people.some(([one]) => one === seat)).length : 0;
-    write('heading', since ? `${peopleText(since)} ${since === 1 ? 'has' : 'have'} sat with your ${kept.people.length === 1 ? 'line' : 'lines'} since.` : `It was ${actual}.`);
+    write('heading', since ? `${peopleText(since)} ${since === 1 ? 'has' : 'have'} sat with your ${kept.people.length === 1 ? 'line' : 'lines'} since` : `It was ${actual}`);
     write('detail', `${since ? `It was ${actual}. ` : ''}It felt like ${lengthText(felt)} to you.` + (answers.size < 2 ? ''
       : different === 1 ? ' It felt the same to everyone here.'
       : ` The same ${sat() === 60 ? 'minute' : actual}, ${numberText(different)} different lengths.`));
@@ -559,13 +596,13 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   if (name) {
     $('giving').hidden = false;
     $('give').textContent = `Give it to ${name}`;
-    $('save-picture').className = 'secondary';
-    $('word-label').textContent = `Leave one word for ${name}`;
+    $('save-picture').className = 'plain';
+    $('word-label').textContent = `Leave one word for ${name}, if you like`;
     $('word-note').textContent = `It floats for a minute, and goes with what you give ${name}.`;
-    $('give').addEventListener('click', () => share({ title: 'For you', text: 'This is for you.', url: offer() }, $('give')));
+    $('give').addEventListener('click', () => send({ title: 'For you', text: 'This is for you.', url: offer() }, $('give')));
   }
 
-  // Your own sea stays in this browser, together with everything else in flow remembers.
+  // Your own sea stays in this browser, together with everything else the app remembers.
   function keep() {
     if (kept) return;
     try {
@@ -591,9 +628,10 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   $('save-picture').addEventListener('click', () => {
     const everyone = water.seats().length;
     const day = dawn && !cameLater() ? `at dawn, ${dayText(startsAt)}` : dayText(startsAt);
+    const backdrop = (context, place) => sky.backdrop(context, place, { time: startsAt, dawn: Boolean(dawn) && !cameLater() });
     savePicture(water.picture(name
-      ? { title: `${peopleText(everyone)} sat for ${name}`, detail: `${length}, ${day}` }
-      : { title: `${lengthText(sat())}${everyone > 1 ? ', together' : ''}`, detail: day[0].toUpperCase() + day.slice(1) }), startsAt);
+      ? { title: `${peopleText(everyone)} sat for ${name}`, detail: `${length}, ${day}`, backdrop }
+      : { title: `${lengthText(sat())}${everyone > 1 ? ', together' : ''}`, detail: day[0].toUpperCase() + day.slice(1), backdrop }), startsAt, '#dbe7e4');
   });
   $('another').addEventListener('click', () => { location.href = location.pathname; });
 
@@ -620,25 +658,25 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     }
     const until = untilText(startsAt - now);
     if (next === 'arriving') {
-      write('heading', stoodUp ? 'You left quietly.' : 'Your place is waiting.');
+      write('heading', stoodUp ? 'You left quietly' : 'Your place is waiting');
       write('detail', dawn ? `${length} ${together}, each at your own sunrise. ${dawnText(until)}`
         : `${length} ${together}, ${until === 'in a moment' ? 'beginning in a moment' : `beginning ${until}, ${when()}`}.`);
     } else if (next === 'here') {
-      write('heading', "You're here.");
+      write('heading', 'You’re here');
       write('detail', until === 'in a moment' ? 'The bell rings in a moment. Let your eyes close.' : `Settle in. The bell rings ${sunrise?.sun === 'rises' ? 'with the sunrise, ' : ''}${until}, ${when()}.`);
     } else if (next === 'sitting') {
-      write('heading', 'Sitting.');
+      write('heading', 'Sitting');
       write('detail', withSea ? 'The silence will tell you when it ends.' : 'The bell will come back softly when it ends.');
     } else if (next === 'begun') {
-      write('heading', stoodUp ? 'You left quietly.' : 'The sit has begun.');
+      write('heading', stoodUp ? 'You left quietly' : 'The sit has begun');
       write('detail', stoodUp ? 'The others are still sitting. Your place is here if you want it.' : `${name ? `This one is for ${name}. ` : ''}You can still join, quietly.`);
     } else if (next === 'asking') {
-      write('heading', 'How long did that feel?');
-      write('detail', 'Go with your first guess.');
+      write('heading', guess === null ? 'How long did that feel?' : lengthText(guess));
+      write('detail', guess === null ? 'Draw a line as long as it felt.' : 'Draw it again if you like.');
     } else if (next === 'over') {
       const before = echoes.size;
       const now = present.filter(seat => !echoes.has(seat)).length;
-      write('heading', stoodUp ? 'You left quietly.' : before ? `${peopleText(before)} sat here${name ? ` for ${name}` : ''}.` : dawn ? 'Your dawn has passed.' : 'This sit has ended.');
+      write('heading', stoodUp ? 'You left quietly' : before ? `${peopleText(before)} sat here${name ? ` for ${name}` : ''}` : dawn ? 'Your dawn has passed' : 'This sit has ended');
       write('detail', (dawn ? passedText() : '') + (before ? `Their ${before === 1 ? 'line is' : 'lines are'} still on the water. Sit the same ${minutes === 1 ? 'minute' : length}, and yours will stay with ${before === 1 ? 'it' : 'them'}.`
         : reached === null ? 'Looking for the lines of those who sat here.'
         : `${reached ? (dawn && dawnToday() ? 'No lines are on the water yet' : 'No lines are left on the water') : "You can't sense those who sat here right now"}, but you can still sit here for ${length}.`)
@@ -680,7 +718,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     const before = view;
     view = next;
     show(view);
-    if (echoing) $('sharing').hidden = true;
+    if (echoing) $('share').hidden = true;
+    renderSound();
     if (['sitting', 'asking', 'telling'].includes(view) && !kept) write('note', '');
     if (view === 'sitting') {
       if (before === 'begun') compose();
@@ -688,7 +727,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       // Once the page is dark there is nothing left to see, and the phone can go to sleep.
       setTimeout(() => { if (mayDarken()) mayRest(); }, 15000);
     }
-    if (view === 'asking') { $('night').classList.remove('stirred'); mayRest(); }
+    if (view === 'sitting') sky.begin(startsAt, ending, Boolean(dawn)); else sky.end();
+    if (view === 'asking') { $('night').classList.remove('stirred'); mayRest(); water.draw(null); }
     if (focus || before) $('heading').focus({ preventScroll: true });
     if (before) scrollTo({ top: 0 });
   }

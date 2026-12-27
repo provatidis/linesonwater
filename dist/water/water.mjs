@@ -54,7 +54,9 @@ function keepLine(line) {
 
 // Where you are
 
-let place = 'here';
+// The sit page leads back to the place it was opened from.
+let place = { '#together': 'together', '#sea': 'lines' }[location.hash] ?? 'here';
+if (location.hash) history.replaceState(null, '', location.pathname);
 let told = null; // how long it was and how long it felt, once both are known
 let felt = null; // what has been drawn so far as an answer, in minutes
 let chosen = null; // the line being remembered
@@ -465,6 +467,8 @@ addEventListener('storage', event => {
   tell();
 });
 new ResizeObserver(() => { dirty = true; }).observe(canvas);
+// The next page begins in the colour of this one.
+addEventListener('pagehide', () => { try { sessionStorage.setItem('in-flow-hue', css(colours.water)); } catch {} });
 
 // A stay that ended while the page was closed keeps its line. Only a fresh one is asked about.
 if (session.phase === 'complete') {

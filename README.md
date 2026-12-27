@@ -16,11 +16,11 @@
 
 ## Sit together
 
-`dist/sit/` is a page for meditating with others, each in their own home. The first page leads to it under Together, and it is published at https://provatidis.com/inflow/sit/.
+`dist/sit/` is a page for meditating with others, each in their own home. The first page leads to it under Together, and it is published at https://provatidis.com/inflow/sit/. It lies on the same water, under the same sky: you draw how long the sit will be, the sun goes down when the bell rings and comes back when the sit is over, and afterwards you draw how long it felt. In a sit at dawn the sun rises slowly over everyone's lines.
 
 Someone chooses a length and a start and shares the link, which holds the whole sit. Each person is one line on the water and one tone in the bell that begins it. The screen goes dark, a quiet sea stands for everyone present, and the silence after it is the end. In Chrome on Android the phone itself may go to sleep once the sit has begun, and the others still sense whoever is behind it; elsewhere, and in a sit at dawn, the page keeps the screen on. Anyone who prefers silence can choose only the bell, before the sit or by touching the dark screen during it; the same bell then comes back softly to end their sit. Then each person says how long it felt, may leave one word, and can keep the sit as a picture.
 
-A sit can also be for someone. Their name travels in the link that the others receive. Afterwards any of the sitters can give them a second link, which opens to their own bright line with everyone who sat around it, the words that were left for them, and the bell those people make. That link holds everything it shows, but no name and nothing about how long the sit felt to anyone.
+A sit can also be for someone. Their name travels in the link that the others receive. Afterwards any of the sitters can give them a second link, which opens to their own bright line with everyone who sat around it, the words that were left for them, and the bell those people make. It opens in the light of the hour in which they sat. That link holds everything it shows, but no name and nothing about how long the sit felt to anyone.
 
 The link stays open afterwards. Someone who comes later finds the lines of everyone who sat there, fainter the longer ago it was, and can sit the same length with them, with their tones in the bell and the sea. Then their own line stays for whoever comes next. Each line stays for 30 days.
 
@@ -84,15 +84,16 @@ The checks cover duration validation, timed and open-ended sessions, gentle and 
 - `dist/sw.js`, `dist/manifest.webmanifest`: let the first page open without the internet and be added to a home screen
 - `dist/timer.mjs`: timer state and duration logic, used by the first page and by the timer
 - `dist/timer/index.html`: the timer, in flow
-- `dist/styles.css`: responsive layouts and themes of the timer, the sit and the sea page
+- `dist/styles.css`: responsive layouts and themes of the timer and its sea page
 - `dist/app.mjs`: the timer's interactions, persistence, and optional bell
 - `dist/waves.mjs`: the water that keeps the time while the clock is hidden
-- `dist/sea/`: the timer's page with a line for every past session
+- `dist/sea/`: the timer's page with a line for every past session. It also uses `dist/sit/sit.css`, the look the sit page had before
+- `dist/sit/`: the sit page. `sit.mjs` leads through every moment of a sit, `gift.mjs` shows one that was for you, `water.mjs` draws the people as lines, `sky.mjs` moves the light, and `look.css` adds to the first page's `water.css`
 - `dist/sit/hum.mjs`: a tone too low and quiet to hear, played while a bell is still to come in the timer, on the first page or in a sit, because phones put silent pages to sleep when the screen is dark
 - `tests/timer.test.mjs`: timer behavior checks
 - `tests/waves.test.mjs`: checks of the water's shape
 - `tests/sea.test.mjs`: checks of the lines in the sea and their words
-- `tests/water.test.mjs`: checks of the first page: its hours, measures, words, and what it keeps for use without the internet
+- `tests/water.test.mjs`: checks of the first page: its hours, measures, words, and what it keeps for use without the internet; and that every page finds all its parts
 - `tests/app.test.mjs`: app interaction and persistence checks
 - `.github/workflows/pages.yml`: checks and publishes the app on GitHub Pages
 

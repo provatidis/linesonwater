@@ -92,6 +92,7 @@ The checks cover duration validation, timed and open-ended sessions, gentle and 
 - `dist/timer.mjs`: timer state and duration logic
 - `dist/waves.mjs`: the water that keeps the time while the clock is hidden
 - `dist/sea/`: the page with a line for every past session
+- `dist/sit/hum.mjs`: a tone too low and quiet to hear, played while a bell is still to come in the timer or on the new first screen, because phones put silent pages to sleep when the screen is dark
 - `dist/water/`: the new first screen, on trial under the name Lines on Water (see below)
 - `tests/timer.test.mjs`: timer behavior checks
 - `tests/waves.test.mjs`: checks of the water's shape
@@ -107,10 +108,10 @@ The checks cover duration validation, timed and open-ended sessions, gentle and 
 `dist/water/` is a new first screen on trial. Nothing links to it, and the rest of the app doesn't depend on it.
 
 - `water.mjs`: every moment of a stay, its words, and what a touch does
-- `scene.mjs`: the sky, the water and the lines
+- `scene.mjs`: the sky, the water and the lines. The sun and the moon breathe slowly. A touch on them brings the night or the day; during a stay that happens without words and lasts until the stay is over.
 - `hours.mjs`: the colours of the day. The sun rises and sets with the real one, worked out from the browser's time zone, and the moon has tonight's shape. Location is never asked for.
 - `measure.mjs`: how long a drawn line is, and how lengths are said
-- `sound.mjs`: the bell and the sea. While a bell is still to come, the page also plays a tone too low and quiet to hear, because phones put silent pages to sleep when the screen is dark.
+- `sound.mjs`: the bell and the sea
 - `sw.js`: keeps the page's own files in the browser, so that it opens without the internet. It asks for the newest version first.
 - `letters-*.woff2`: the Commissioner typeface, under the SIL Open Font License in `letters-license.txt`
 
@@ -122,7 +123,7 @@ The `Publish GitHub Pages` workflow checks the timer and publishes `dist/` to ht
 
 ## Local data and sound
 
-Intentions, preferences, and session state stay in each browser's local storage. They are not committed to this repository or shared with other visitors. Each session of a minute or more also leaves a line there: when it began, how long it was, where it paused, where your chosen time ended if you went on, and how long it felt if you answered. What the session was for is not kept with it. Your sea shows these lines beside the sits you have sat in the same browser, keeps the latest thousand, and lets you remove one or all of them. A browser or device going to sleep may delay the bell.
+Intentions, preferences, and session state stay in each browser's local storage. They are not committed to this repository or shared with other visitors. Each session of a minute or more also leaves a line there: when it began, how long it was, where it paused, where your chosen time ended if you went on, and how long it felt if you answered. What the session was for is not kept with it. Your sea shows these lines beside the sits you have sat in the same browser, keeps the latest thousand, and lets you remove one or all of them. The bell rang on an Android phone after ten minutes with the screen off; other browsers and devices may still delay it while they sleep.
 
 Choose **Open ended** to count active time without an alarm. For a timed session, **When time is up** contains the bell and ending options. **Keep going when time is up** is on by default for new sessions; the clock shows additional time without moving you to another screen. Switch it off for a firm ending.
 

@@ -4,7 +4,7 @@ const KEPT = 'lines-on-water-1';
 const FILES = [
   './', 'water.css', 'water.mjs', 'hours.mjs', 'measure.mjs', 'scene.mjs', 'sound.mjs',
   'letters-latin.woff2', 'letters-greek.woff2', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest',
-  '../timer.mjs', '../sea/lines.mjs', '../sit/link.mjs', '../sit/page.mjs', '../sit/bell.mjs', '../sit/sea.mjs', '../sit/dawn.mjs', '../sit/places.mjs',
+  '../timer.mjs', '../sea/lines.mjs', '../sit/link.mjs', '../sit/page.mjs', '../sit/bell.mjs', '../sit/sea.mjs', '../sit/hum.mjs', '../sit/dawn.mjs', '../sit/places.mjs',
 ];
 
 self.addEventListener('install', event => {

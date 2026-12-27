@@ -55,6 +55,8 @@ let peek = false;
 let looked = false;
 let brief = false;
 let lit = 0; // until when to say what the light has done
+let lent = null; // the day or the night somebody asked for while they stay
+let touchedAt = -Infinity;
 const view = () => told ? 'told' : { setup: place, running: 'staying', paused: 'paused', complete: 'felt', felt: 'felt' }[session.phase];
 
 const minutes = () => session.mode === 'open' ? OPEN : session.minutes;
@@ -66,6 +68,7 @@ function setMinutes(length) {
   tell();
 }
 const real = () => minutesOf(session.elapsedMs / 1000);
+const resting = () => ['running', 'paused'].includes(session.phase);
 function leftText() {
   if (session.mode === 'open') return `${spentText(elapsed(session))} so far`;
   const left = remaining(session);
@@ -122,7 +125,7 @@ function tell() {
   now = moment();
   stage.className = ['ready', here, known && 'known', peek && 'peek', now.mute && 'mute', (lines.length || place !== 'here') && 'open'].filter(Boolean).join(' ');
   put($('words'), now.words);
-  const saying = Date.now() < lit && here !== 'staying';
+  const saying = Date.now() < lit && !['staying', 'paused'].includes(here);
   put($('hint'), saying ? light === 'night' ? 'It stays night here. Touch the moon to follow the sky again.' : light === 'day' ? 'It stays day here. Touch the sun to follow the sky again.' : 'The light follows the sky outside again.' : now.hint);
   $('choices').hidden = !now.choices || saying;
   const open = session.mode === 'open';
@@ -133,9 +136,8 @@ function tell() {
   $('under').setAttribute('aria-label', withSea ? 'The sea sounds while you stay. Change to silence' : 'Silence while you stay. Change to the sound of the sea');
   $('ending').setAttribute('aria-label', session.chime ? 'A soft bell at the end. Change to no bell' : 'No bell at the end. Change to a soft bell');
   for (const [id, act] of [['go', now.go], ['other', now.other]]) { $(id).hidden = !act; put($(id), act?.[0] ?? ''); }
-  $('light').hidden = ['staying', 'paused'].includes(here);
-  $('light').setAttribute('aria-pressed', String(Boolean(light)));
-  $('light').setAttribute('aria-label', light ? 'Let the light follow the sky again' : hour >= 6 && hour < 18.6 ? 'Make it night here' : 'Make it day here');
+  $('light').setAttribute('aria-pressed', String(Boolean(lent ?? light)));
+  $('light').setAttribute('aria-label', lent ? 'Let the light come back' : light && !resting() ? 'Let the light follow the sky again' : hour >= 6 && hour < 18.6 ? 'Make it night here' : 'Make it day here');
   for (const button of $('places').children) button.setAttribute('aria-pressed', String(button.dataset.to === place));
 
   const range = $('length');
@@ -192,6 +194,7 @@ function over() {
   session = end(session);
   brief = !line;
   place = 'here';
+  if (lent) { lent = null; turnLight(9); }
   turn();
 }
 function answer() {
@@ -237,7 +240,8 @@ $('ending').addEventListener('click', async () => {
 
 // The light
 
-const skyNow = () => light === 'night' ? 22.6 : light === 'day' ? 12.3 : skyHour(Date.now(), where);
+const HOURS = { night: 22.6, day: 12.3 };
+const skyNow = () => HOURS[lent ?? light] ?? skyHour(Date.now(), where);
 const where = ownPlace(Date.now());
 let hour = skyNow();
 let colours = coloursAt(hour);
@@ -249,15 +253,22 @@ function shine(at) {
   document.querySelector('meta[name=theme-color]').content = css(colours.high);
   dirty = true;
 }
+// The sun goes down or comes up on its way there, whichever is nearer.
+function turnLight(seconds) {
+  sweep = { from: hour, way: ((skyNow() - hour + 36) % 24) - 12, since: performance.now(), seconds };
+}
+// While you stay it does the same without a word, and only until the stay is over.
 $('light').addEventListener('click', () => {
-  const day = hour >= 6 && hour < 18.6;
-  light = light ? null : day ? 'night' : 'day';
-  lit = Date.now() + 5000;
-  save();
-  const from = hour;
-  const goal = skyNow();
-  // The sun goes down or comes up on its way there, whichever is nearer.
-  sweep = { from, way: ((goal - from + 36) % 24) - 12, since: performance.now() };
+  const other = hour >= 6 && hour < 18.6 ? 'night' : 'day';
+  if (resting()) lent = lent ? null : other;
+  else {
+    light = light ? null : other;
+    lit = Date.now() + 5000;
+    save();
+  }
+  touchedAt = performance.now();
+  turnLight(4);
+  if (needsSound()) wakeSound();
   tell();
 });
 
@@ -341,12 +352,12 @@ let last = 0;
 function frame(at) {
   requestAnimationFrame(frame);
   if (sweep) {
-    const gone = stillness.matches ? 1 : Math.min(1, (at - sweep.since) / 2600);
+    const gone = stillness.matches ? 1 : Math.min(1, Math.max(0, at - sweep.since) / sweep.seconds / 1000);
     shine(sweep.from + sweep.way * gone * gone * (3 - 2 * gone));
     if (gone >= 1) { sweep = null; tell(); }
   }
-  const resting = stillness.matches && shown >= 1 && view() !== 'staying';
-  if (at - last < 30 && !dirty || resting && !dirty) return;
+  const still = stillness.matches && shown >= 1 && view() !== 'staying';
+  if (at - last < 30 && !dirty || still && !dirty) return;
   shown = stillness.matches ? 1 : Math.min(1, shown + (at - last) / 900);
   last = at;
   dirty = false;
@@ -365,7 +376,8 @@ function draw(clock) {
   const here = view();
   const staying = here === 'staying' ? shown : 0;
   const quiet = 1 - .8 * staying;
-  drawSky(paint, water, { colours, hour, moon: moonAge(Date.now()), south: where.north < 0 }, time, quiet);
+  const touched = stillness.matches ? Infinity : clock - touchedAt / 1000;
+  drawSky(paint, water, { colours, hour, moon: moonAge(Date.now()), south: where.north < 0, touched }, time, quiet);
   const { x, y } = lightPlace(water, hour);
   $('light').style.left = `${Math.round(x)}px`;
   $('light').style.top = `${Math.round(Math.min(y, horizon - 14))}px`;

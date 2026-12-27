@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { coloursAt, brightness, skyHour, moonAge, moonlight } from '../dist/water/hours.mjs';
 import { OPEN, STEPS, stepOf, share, neat, drawnLength, drawnFelt, lengthText, spanOf, reach, feltText, memoryOf, whenText } from '../dist/water/measure.mjs';
-import { placeInSea, lineAt } from '../dist/water/scene.mjs';
+import { placeInSea, lineAt, breath } from '../dist/water/scene.mjs';
 import { sunrise, noonNear, placeOf } from '../dist/sit/dawn.mjs';
 
 const MINUTE = 60000;
@@ -46,6 +46,10 @@ for (const zone of ['Europe/Athens', 'America/New_York', 'Asia/Tokyo', 'Pacific/
 // The moon is the one outside.
 assert.ok(moonlight(moonAge(Date.UTC(2026, 11, 24, 1, 28))) > .98, 'Full on 24 December 2026');
 assert.ok(moonlight(moonAge(Date.UTC(2026, 7, 12, 17, 37))) < .02, 'New for the eclipse of 12 August 2026');
+
+// The sun and the moon breathe in and out about six times a minute, longer out than in, and without a jolt.
+assert.ok(breath(0) < .001 && breath(4.5) > .999 && breath(10.5) < .001 && breath(-6) > .999);
+for (let time = 0; time < 30; time += .03) assert.ok(Math.abs(breath(time + .03) - breath(time)) < .012, `A jolt at ${time}`);
 
 // Half the line is half the time, wherever it is drawn.
 for (const minutes of [10, 20, 30]) assert.ok(Math.abs(share(minutes * 2) - share(minutes) * 2) < 1e-9);

@@ -8,13 +8,14 @@ import { voices } from '../dist/sit/bell.mjs';
 // This DOM harness does not replace visual or device testing.
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
 const read = name => readFileSync(new URL(`../dist/${name}`, import.meta.url), 'utf8');
-const source = (read('waves.mjs') + read('sit/bell.mjs')).replace(/^export /gm, '') + read('app.mjs').replace(/^import[\s\S]*?from '\.\/timer\.mjs';\nimport .* from '\.\/waves\.mjs';\nimport .* from '\.\/sit\/bell\.mjs';/, '');
+const source = (read('waves.mjs') + read('sit/bell.mjs') + read('sit/hum.mjs')).replace(/^export /gm, '') + read('app.mjs').replace(/^import[\s\S]*?from '\.\/timer\.mjs';\nimport .* from '\.\/waves\.mjs';\nimport .* from '\.\/sit\/bell\.mjs';\nimport .* from '\.\/sit\/hum\.mjs';/, '');
 
 function app(saved = {}, { sound = false, saving = true, calm = false } = {}) {
   let now = 10000;
   let tick;
   const storage = new Map(Object.entries(saved));
   const tones = [];
+  const hums = [];
   let frame = null;
   const doc = { hidden: false, activeElement: null, listeners: {} };
   class Element {
@@ -72,7 +73,7 @@ function app(saved = {}, { sound = false, saving = true, calm = false } = {}) {
     get currentTime() { return now / 1000; }
     async resume() { this.state = 'running'; }
     createOscillator() {
-      const tone = { frequency: { value: 0 }, connect: to => to, start(at) { tone.at = at; tones.push(tone); }, stop(at) { tone.until = at; } };
+      const tone = { frequency: { value: 0 }, connect: to => to, addEventListener() {}, start(at) { tone.at = at ?? now / 1000; (tone.frequency.value === 40 ? hums : tones).push(tone); }, stop(at) { tone.until = at; } };
       return tone;
     }
     sampleRate = 100;
@@ -95,7 +96,7 @@ function app(saved = {}, { sound = false, saving = true, calm = false } = {}) {
   return {
     get: id => { assert.ok(ids.has(id), 'Missing HTML element: ' + id); return ids.get(id); },
     state: () => JSON.parse(storage.get('in-flow-v3')),
-    storage: () => Object.fromEntries(storage), doc, tones,
+    storage: () => Object.fromEntries(storage), doc, tones, hums,
     tick: milliseconds => { now += milliseconds; tick(); },
     // Lets the page draw for a while, and tells how many frames it asked for.
     draw: seconds => {
@@ -189,6 +190,7 @@ ui = app({ 'in-flow-v3': JSON.stringify({ ...timer.freshState(), minutes: 1, chi
 await ui.get('session-form').emit('submit');
 assert.deepEqual(ui.tones.map(tone => tone.frequency.value), voices([0, 1, 2, 3, 4]).map(tone => tone.frequency), 'The bell of a sit for five');
 assert.ok(ui.tones.every(({ at }) => at >= 70 && at < 71), 'It rings when the minute is over');
+assert.ok(ui.hums.length === 1 && ui.hums[0].at < 11 && ui.hums[0].until > 71, 'The page keeps sounding until the bell, so that a dark phone lets it ring');
 ui.tick(61000);
 await ui.doc.listeners.visibilitychange();
 assert.equal(ui.tones.length, 5, 'Returning after the marker must not schedule another bell');
@@ -200,8 +202,13 @@ await ui.get('session-form').emit('submit');
 ui.tick(20000);
 await ui.get('pause').emit('click');
 assert.ok(ui.tones.every(({ at, until }) => until < at), 'A pause takes the bell back before it rings');
+assert.ok(ui.hums[0].until <= 31, 'and lets the phone sleep');
 await ui.get('pause').emit('click');
 assert.equal(ui.tones.length, 10, 'and it is placed again afterwards');
+assert.ok(ui.hums.at(-1).until > 90, 'with the page awake for it');
+ui = app({ 'in-flow-v3': JSON.stringify({ ...timer.freshState(), minutes: 1, chime: false }) }, { sound: true });
+await ui.get('session-form').emit('submit');
+assert.equal(ui.hums.length, 0, 'Without a bell nothing keeps the phone awake');
 
 // Felt time: with the time hidden, the clock tells only after you have said how long it felt.
 const text = () => ['felt-title', 'felt-detail', 'felt-text'].map(id => ui.get(id).textContent).join(' ');

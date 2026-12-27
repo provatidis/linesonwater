@@ -6,9 +6,19 @@ const TAU = Math.PI * 2;
 // The same scattered numbers every time, so that light and stars keep their places.
 const scatter = (i, by) => Math.abs(Math.sin(i * by + by / 37) * 43758.5) % 1;
 
+// The sun and the moon breathe, a little more slowly than most people do: in for four and a half
+// seconds, out for six. Nobody is told. It is there for whoever notices.
+const IN = 4.5;
+const OUT = 6;
+export function breath(time) {
+  const at = (time % (IN + OUT) + IN + OUT) % (IN + OUT);
+  return (1 - Math.cos(Math.PI * (at < IN ? at / IN : 1 + (at - IN) / OUT))) / 2;
+}
+
 // The sky, the sun or the moon, and their light on the water. The light lies there as light and
-// never as strokes, because every line on this water is a person.
-export function drawSky(g, { width, height, horizon, near }, { colours, hour, moon, south = false }, time, quiet = 1) {
+// never as strokes, because every line on this water is a person. `touched` is how many seconds
+// ago somebody touched the sun or the moon, which answers at once with a widening ring.
+export function drawSky(g, { width, height, horizon, near }, { colours, hour, moon, south = false, touched = Infinity }, time, quiet = 1) {
   const { high, low, water, light } = colours;
   let paint = g.createLinearGradient(0, 0, 0, horizon);
   paint.addColorStop(0, css(high));
@@ -21,6 +31,22 @@ export function drawSky(g, { width, height, horizon, near }, { colours, hour, mo
   g.beginPath();
   g.rect(0, 0, width, horizon);
   g.clip();
+  const shine = day ? 1 : .2 + .4 * moonlight(moon);
+  const full = breath(time);
+  const wide = radius * (2.2 + 1.1 * full);
+  const glow = g.createRadialGradient(x, y, radius * .9, x, y, wide);
+  for (const [at, part] of [[0, 1], [.2, .62], [.45, .28], [.7, .09], [1, 0]]) glow.addColorStop(at, css(light, (.24 + .3 * full) * shine * part));
+  g.fillStyle = glow;
+  g.fillRect(x - wide, y - wide, wide * 2, wide * 2);
+  for (const late of [0, .5]) {
+    const gone = (touched - late) / 2.4;
+    if (gone <= 0 || gone >= 1) continue;
+    g.strokeStyle = css(light, .8 * (1 - gone) ** 1.6);
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.arc(x, y, radius * (1 + 2.4 * gone * (2 - gone)), 0, TAU);
+    g.stroke();
+  }
   g.fillStyle = css(light);
   if (day) {
     g.beginPath();

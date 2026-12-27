@@ -4,6 +4,7 @@ import {
 } from './timer.mjs';
 import { createWater } from './waves.mjs';
 import { voices, strike, createRoom } from './sit/bell.mjs';
+import { createHum } from './sit/hum.mjs';
 
 const $ = id => document.getElementById(id);
 const KEY = 'in-flow-v3';
@@ -15,6 +16,7 @@ let customMode = !PRESETS.includes(state.minutes);
 let lastPhase = null;
 let audioContext = null;
 let room = null;
+let hum = null;
 let scheduled = null;
 let preview = null;
 let finishRequested = 0;
@@ -87,7 +89,7 @@ function syncForm() {
 }
 function renderSoundNote() {
   $('sound-note').hidden = !state.chime;
-  $('sound-note').textContent = 'Keep this tab open. If your device sleeps, the bell may come late.';
+  $('sound-note').textContent = 'Keep this tab open. On some devices the bell may come late while the screen is off.';
 }
 
 // The bell of a sit, as five people would ring it together.
@@ -98,7 +100,7 @@ function ring(at) {
 }
 // A bell still to come is taken back, and one that is ringing fades away.
 function quiet(bell) { bell?.fade(bell.at > audioContext.currentTime ? .05 : 1); }
-function cancelChime() { quiet(scheduled); scheduled = null; }
+function cancelChime() { quiet(scheduled); scheduled = null; hum?.stop(); }
 function cancelPreview() { quiet(preview); preview = null; }
 async function readyAudio() {
   try {
@@ -113,7 +115,9 @@ function scheduleChime() {
   cancelChime();
   const at = deadline(state);
   if (state.chime && at !== null && audioContext?.state === 'running') {
-    scheduled = ring(audioContext.currentTime + Math.max(0, (at - Date.now()) / 1000));
+    const left = Math.max(0, (at - Date.now()) / 1000);
+    scheduled = ring(audioContext.currentTime + left);
+    (hum ??= createHum(audioContext)).last(left);
   }
   renderAudioControl();
 }

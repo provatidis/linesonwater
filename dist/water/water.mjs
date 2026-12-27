@@ -4,6 +4,7 @@ import { savePicture } from '../sit/page.mjs';
 import { coloursAt, css, skyHour, ownPlace, moonAge } from './hours.mjs';
 import { OPEN, STEPS, stepOf, share, drawnLength, drawnFelt, lengthText, minutesOf, spanOf, reach, feltText, memoryOf } from './measure.mjs';
 import { drawSky, drawSea, drawLine, drawNote, lightPlace, lineAt } from './scene.mjs';
+import { carried, drawBank, drawCurrent } from './river.mjs';
 import * as sound from './sound.mjs';
 
 const $ = id => document.getElementById(id);
@@ -64,6 +65,7 @@ let releasing = false;
 let peek = false;
 let looked = false;
 let brief = false;
+let landed = false; // the river has just brought a line into the sea
 let lit = 0; // until when to say what the light has done
 let lent = null; // the day or the night somebody asked for while they stay
 let touchedAt = -Infinity;
@@ -101,10 +103,10 @@ async function wakeSound() {
 function moment() {
   switch (view()) {
     case 'here': return !known
-      ? { words: 'Draw a line on the water', hint: 'The longer the line, the longer you stay.', other: ['Or choose a time', () => { setMinutes(20); $('go').focus(); }] }
+      ? { words: 'Draw a line on the water', hint: 'The longer the line, the longer it takes to go by.', other: ['Or choose a time', () => { setMinutes(20); $('go').focus(); }] }
       : { words: lengthText(minutes()), hint: brief ? 'That was only a moment, so it leaves no line.' : 'To sit, to read, to work.', choices: true, go: ['Begin', start] };
     case 'staying': return !peek
-      ? { words: '', hint: needsSound() ? 'Touch the water once, so that its sound can come back.' : looked ? '' : session.mode === 'open' ? 'Touch the water when you want to stop.' : 'Touch the water to see how long is left.', mute: needsSound() }
+      ? { words: '', hint: needsSound() ? 'Touch the water once, so that its sound can come back.' : looked ? '' : session.mode === 'open' ? 'Touch the water when you want to stop.' : 'What you still see is what is left. Touch the water to pause.', mute: needsSound() }
       : { words: leftText(), hint: '', go: ['Pause', rest], other: ['Stop here', stop] };
     case 'paused': return { words: 'Paused', hint: `${leftText()}.`, go: ['Go on', goOn], other: ['Stop here', stop] };
     case 'felt': return felt === null
@@ -114,11 +116,11 @@ function moment() {
     case 'together': {
       const all = shared();
       if (chosen) { const [words, hint] = memoryOf(chosen, Date.now()); return { words, hint, go: ['Make a sit', () => visit('sit/')], other: ['Sit for someone', () => visit('sit/#for')] }; }
-      return { words: 'Sit together', hint: all.length ? 'These people sat with you. Touch a line to remember when.' : 'At the same time or days apart, each from your own place. One link is all it takes.', go: ['Make a sit', () => visit('sit/')], other: ['Sit for someone', () => visit('sit/#for')] };
+      return { words: 'Sit together', hint: all.length ? 'These people sat with you. Touch a line to remember when.' : 'On one river, at the same time or days apart. One link is all it takes.', go: ['Make a sit', () => visit('sit/')], other: ['Sit for someone', () => visit('sit/#for')] };
     }
     default: {
-      if (!lines.length) return { words: 'Your sea', hint: 'Still water. Each time you stay will leave a line.' };
-      if (!chosen) return { words: 'Your sea', hint: keeps ? 'Touch a line to remember it. They stay in this browser, just for you.' : 'This browser doesn’t let the page remember, so these lines go when you close it.', other: ['Keep a picture', keepPicture] };
+      if (!lines.length) return { words: 'Your sea', hint: 'The river runs into it. Each time you stay, your line ends up here.' };
+      if (!chosen) return { words: 'Your sea', hint: keeps && landed && lines.length > 1 ? 'All the rivers run into it, and it is never full.' : keeps ? 'Touch a line to remember it. They stay in this browser, just for you.' : 'This browser doesn’t let the page remember, so these lines go when you close it.', other: ['Keep a picture', keepPicture] };
       if (releasing) return { words: 'Let this line go?', hint: 'It can’t be brought back.', go: ['Keep it', () => { releasing = false; tell(); }], other: ['Let it go', letGo] };
       const [words, hint] = memoryOf(chosen, Date.now());
       return { words, hint, other: ['Let it go', () => { releasing = true; tell(); $('go').focus(); }] };
@@ -168,7 +170,7 @@ function tell() {
 // Into another moment. Whoever moves by keyboard keeps their place.
 function turn(focus = document.activeElement !== document.body) {
   shown = 0;
-  peek = releasing = looked = false;
+  peek = releasing = looked = landed = false;
   chosen = null;
   save();
   tell();
@@ -182,6 +184,7 @@ async function start() {
   known = true;
   brief = false;
   session = begin(session);
+  letGoAt = performance.now();
   turn();
   sound.hushTastes();
   await wakeSound();
@@ -205,6 +208,7 @@ function over() {
   const line = lineOf(session);
   keepLine(line);
   felt = null;
+  gone = session.mode === 'open' ? 0 : Math.min(1, elapsed(session) / session.total);
   session = end(session);
   brief = !line;
   place = 'here';
@@ -223,6 +227,8 @@ function leave() {
   told = felt = null;
   place = 'lines';
   turn();
+  landed = true;
+  tell();
 }
 function letGo() {
   const gone = chosen;
@@ -236,7 +242,7 @@ $('other').addEventListener('click', () => now.other?.[1]());
 const by = steps => setMinutes(STEPS[Math.min(STEPS.length - 1, Math.max(0, stepOf(minutes()) + steps))]);
 $('less').addEventListener('click', () => by(-1));
 $('more').addEventListener('click', () => by(1));
-$('places').addEventListener('click', ({ target }) => { if (target.dataset.to) { place = target.dataset.to; brief = false; shown = 0; chosen = null; releasing = false; tell(); } });
+$('places').addEventListener('click', ({ target }) => { if (target.dataset.to) { place = target.dataset.to; brief = false; shown = 0; chosen = null; releasing = landed = false; tell(); } });
 
 // The sentence is its own settings: each of its two endings changes with a touch, and lets you hear it.
 $('under').addEventListener('click', async () => {
@@ -363,6 +369,22 @@ function area() {
 }
 const opened = performance.now() / 1000;
 let last = 0;
+// The river: how far it has come, how fast it goes, and how far it has opened into the sea.
+let flow = 0;
+let pace = 10;
+let open = place === 'lines' ? 1 : 0;
+// When you begin, your line is let go and the water comes closer, until the line reaches across the
+// whole river. So what is still there is the share of the time that is left, however short it is.
+let letGoAt = -Infinity;
+let gone = 0;
+function move(seconds, here, full) {
+  const ease = slowness => stillness.matches ? 1 : 1 - Math.exp(-seconds / slowness);
+  // While you stay the river slows down to the pace of your line, and a pause holds it.
+  pace += (({ staying: 2, paused: 0, lines: .8 }[here] ?? full / 34) - pace) * ease(here === 'paused' ? .5 : 3);
+  if (!stillness.matches) flow += pace * seconds;
+  open += ((here === 'lines' ? 1 : 0) - open) * ease(1);
+  if (Math.abs(open - Math.round(open)) < .004) open = Math.round(open);
+}
 function frame(at) {
   requestAnimationFrame(frame);
   if (sweep) {
@@ -373,6 +395,7 @@ function frame(at) {
   const still = stillness.matches && shown >= 1 && view() !== 'staying';
   if (at - last < 30 && !dirty || still && !dirty) return;
   shown = stillness.matches ? 1 : Math.min(1, shown + (at - last) / 900);
+  move(Math.min(.1, (at - last) / 1000), view(), canvas.clientWidth - 2 * edge());
   last = at;
   dirty = false;
   draw(at / 1000);
@@ -396,27 +419,38 @@ function draw(clock) {
   $('light').style.left = `${Math.round(x)}px`;
   $('light').style.top = `${Math.round(Math.min(y, horizon - 14))}px`;
 
-  // What was left here before stays on the water, faintly, wherever you are.
-  if (here === 'together') drawSea(paint, water, shared(), { light: colours.light, time, strength: shown, chosen });
-  else drawSea(paint, water, lines, { light: colours.light, time, chosen, strength: here === 'lines' ? .3 + .7 * shown : (here === 'here' ? .22 : .1) * quiet, newest: here === 'lines' ? shown : 1 });
-
   const { edge: start } = water;
   const full = width - start * 2;
   const middle = horizon + (near - horizon) * .62;
+  drawBank(paint, water, colours, { open, homes: 1, hour, time });
+  drawCurrent(paint, water, { middle, flow, colour: colours.light, time, strength: 1 - .65 * open });
+
+  // Every line that has gone by lies in the sea.
+  if (here === 'together') drawSea(paint, water, shared(), { light: colours.light, time, strength: shown, chosen });
+  else if (open) drawSea(paint, water, lines, { light: colours.light, time, chosen, strength: open, newest: here === 'lines' ? shown : 1 });
+
   const own = { from: start, y: middle, time, colour: css(colours.light), width: 4.5 };
   const ends = length => length > 120 ? width + 20 : start + full * share(length);
   if (here === 'here' && known) drawLine(paint, { ...own, to: ends(minutes()), rough: .22 });
   if (here === 'here' && !known) {
-    // Until you have drawn one, the water shows now and then how it's done.
+    // Until you have drawn one, the water shows now and then how it's done, and carries it off.
     const turnOf = stillness.matches ? 2.9 : (clock - opened) % 6.5;
     const grown = Math.min(1, Math.max(0, (turnOf - .9) / 1.9));
     const seen = stillness.matches ? .4 : .55 * (1 - Math.min(1, Math.max(0, (turnOf - 3.3) / 1.5)));
-    if (grown > 0 && seen > 0) drawLine(paint, { ...own, to: start + Math.max(8, full * .52 * grown * (2 - grown)), rough: .22, colour: css(colours.light, seen) });
+    const off = stillness.matches ? 0 : Math.max(0, turnOf - 2.8) * full / 34;
+    if (grown > 0 && seen > 0) drawLine(paint, { ...own, from: start - off, to: start - off + Math.max(8, full * .52 * grown * (2 - grown)), rough: .22, colour: css(colours.light, seen) });
   }
   if (here === 'staying' || here === 'paused') {
     const calm = settled(session);
-    drawLine(paint, { ...own, to: ends(minutes()), rough: 1.15 * (1 - calm) ** 1.3, time: here === 'paused' ? 2 : time * (1.1 - .7 * calm) });
+    const come = stillness.matches ? 1 : Math.min(1, Math.max(0, clock - letGoAt / 1000) / 3);
+    const closer = come * come * (3 - 2 * come);
+    const endless = session.mode === 'open';
+    gone = endless ? 0 : elapsed(session) / session.total;
+    const reaches = { from: start * (1 - closer) - (endless ? 20 : 0), to: ends(minutes()) + (endless ? 0 : (width - start - ends(minutes())) * closer) };
+    drawLine(paint, { ...own, ...carried(reaches, gone), rough: 1.15 * (1 - calm) ** 1.3, time: here === 'paused' ? 2 : time * (1.1 - .7 * calm) });
   }
+  // Whoever stops early lets the rest of the line go.
+  if (here === 'felt' && felt === null && shown < 1 && gone < 1) drawLine(paint, { ...own, ...carried({ from: 0, to: width - start }, gone), rough: .1, colour: css(colours.light, 1 - shown) });
   if (here === 'felt' && felt !== null) drawLine(paint, { ...own, y: middle - 15, to: start + full * reach(felt, real()), rough: .06, time: time * .6 });
   if (here === 'told') {
     const answered = start + full * reach(told.felt, told.real);

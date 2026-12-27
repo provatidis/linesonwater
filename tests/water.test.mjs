@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { coloursAt, brightness, skyHour, moonAge, moonlight } from '../dist/water/hours.mjs';
 import { OPEN, STEPS, stepOf, share, neat, drawnLength, drawnFelt, lengthText, spanOf, reach, feltText, memoryOf, whenText } from '../dist/water/measure.mjs';
 import { placeInSea, lineAt, breath } from '../dist/water/scene.mjs';
+import { carried } from '../dist/water/river.mjs';
 import { sunrise, noonNear, placeOf } from '../dist/sit/dawn.mjs';
 
 const MINUTE = 60000;
@@ -59,6 +60,18 @@ assert.equal(drawnLength(1), 60);
 assert.equal(drawnLength(1.03), OPEN);
 assert.ok(STEPS.every((step, i) => stepOf(step) === i) && stepOf(37) === STEPS.indexOf(40));
 assert.deepEqual([1, 25, 60, 75, 120, 205, OPEN].map(lengthText), ['1 minute', '25 minutes', '1 hour', '1 hour 15', '2 hours', '3 hours 25 minutes', 'As long as you like']);
+
+// The river carries a line past without changing it. What is still there is what is left of the
+// time, and when the time is over there is nothing left to see.
+for (const line of [{ from: 0, to: 366 }, { from: 24, to: 131 }, { from: 390, to: 790 }]) {
+  assert.deepEqual(carried(line, 0), line);
+  assert.ok(carried(line, 1).to < 0 && carried(line, 2).to === carried(line, 1).to && carried(line, .999).to > -9);
+  for (let gone = 0; gone < 1; gone += .1) {
+    const { from, to } = carried(line, gone);
+    assert.ok(Math.abs(to - from - (line.to - line.from)) < 1e-9 && to > carried(line, gone + .1).to, `Carried evenly at ${gone}`);
+    assert.ok(Math.abs(to / line.to - (1 - gone)) < .07, `What is left at ${gone}`);
+  }
+}
 
 // Afterwards there is room to answer longer than it was, and any length can be answered truthfully.
 for (let real = 1; real <= 1440; real += 1) {
@@ -128,5 +141,15 @@ for (const path of ['sit/sit.mjs', 'sit/gift.mjs', 'sit/page.mjs', 'sit/sky.mjs'
 }
 for (const [, path] of sitPage.matchAll(/(?:href|src)="([\w./-]+\.\w+)(?:\?\w+)?"/g)) assert.ok(existsSync(new URL(path, new URL('sit/', base))), path);
 for (const [, to] of sitPage.matchAll(/href="\.\.\/(#\w+)"/g)) assert.ok(read('water/water.mjs').includes(`'${to}'`), `${to} is a place on the first page`);
+
+// A page that asked for one file under two addresses would run it twice, or mix an old copy with a new one.
+const asked = new Map();
+for (const path of ['sit/index.html', 'sit/sit.mjs', 'sit/gift.mjs', 'sit/sky.mjs', 'sit/water.mjs']) {
+  for (const [, file, version = ''] of read(path).matchAll(/(?:from '|src=")([\w./-]+\.mjs)(\?\w+)?/g)) {
+    const name = new URL(file, new URL(path, 'http://x/')).pathname;
+    assert.equal(asked.get(name) ?? version, version, `${path} asks for ${name}${version}`);
+    asked.set(name, version);
+  }
+}
 
 console.log('Water checks passed.');

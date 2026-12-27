@@ -1,5 +1,6 @@
 import { coloursAt, css, skyHour, ownPlace, moonAge } from '../water/hours.mjs';
-import { drawSky, drawSea, lightPlace } from '../water/scene.mjs';
+import { drawSky, lightPlace } from '../water/scene.mjs';
+import { drawBank, drawCurrent } from '../water/river.mjs';
 import { readLines, othersIn } from '../sea/lines.mjs';
 import { $ } from './page.mjs';
 
@@ -21,7 +22,6 @@ export function createSky(then = null) {
   // Whoever asked for the day or the night on the first page finds it here as well.
   const hourOf = ({ time, dawn }) => dawn ? RISEN : skyHour(time, where);
   const chosen = then ? hourOf(then) : { night: NIGHT, day: DAY }[stored('in-flow-water')?.light] ?? null;
-  // The people from earlier sits, faintly, while a new one is being made.
   let past = [];
   try { past = readLines(localStorage.getItem('in-flow-sea')).filter(line => othersIn(line) > 0); } catch {}
   let shift = 0;
@@ -75,11 +75,30 @@ export function createSky(then = null) {
     return { width, height: canvas.clientHeight, edge: Math.max(24, (width - 720) / 2), horizon: box.top - top, near: box.bottom - top - 26 };
   }
   let last = 0;
+  // You sit by the river, and what everyone felt is told in the sea it runs into. For someone who
+  // comes when all is over, it has got there already.
+  const inSea = () => ['telling', 'gift'].includes(document.body.dataset.view);
+  let open = null;
+  let flow = 0;
+  let speed = 10;
+  let others = 1; // homes on the far bank with a light on: one for each person who is here
+  let homes = 1;
+  function move(seconds, width) {
+    const ease = slowness => stillness.matches ? 1 : 1 - Math.exp(-seconds / slowness);
+    open = open === null ? Number(inSea()) : open + (Number(inSea()) - open) * ease(1);
+    if (Math.abs(open - Math.round(open)) < .004) open = Math.round(open);
+    homes += (others - homes) * ease(1.5);
+    speed += ((inSea() ? .8 : course ? 2 : width / 34) - speed) * ease(3);
+    if (!stillness.matches) flow += speed * seconds;
+  }
+  let told = null;
   function frame(at) {
     requestAnimationFrame(frame);
+    if (told !== inSea()) { told = inSea(); dirty = true; }
     // Behind the dark there is nothing to see, so the sky rests there, and at dawn it moves slowly.
-    const pace = !course || sweep ? 30 : course.dawn ? 90 : Infinity;
+    const pace = !course || sweep || $('night').classList.contains('stirred') ? 30 : course.dawn ? 90 : Infinity;
     if (at - last < (stillness.matches && !sweep ? Infinity : pace) && !dirty) return;
+    const passed = Math.min(.1, (at - last) / 1000);
     last = at;
     if (sweep) {
       const gone = stillness.matches ? 1 : Math.min(1, Math.max(0, at - sweep.since) / sweep.seconds / 1000);
@@ -87,11 +106,12 @@ export function createSky(then = null) {
       if (gone >= 1) { sweep = null; label(); }
     }
     dirty = false;
-    draw(at / 1000);
-  }
-  function draw(clock) {
     const water = area();
-    const { width, height, horizon } = water;
+    move(passed, Math.min(720, water.width - 48));
+    draw(at / 1000, water);
+  }
+  function draw(clock, water) {
+    const { width, height, horizon, near } = water;
     const density = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(width * density) || canvas.height !== Math.round(height * density)) {
       canvas.width = Math.round(width * density);
@@ -100,7 +120,8 @@ export function createSky(then = null) {
     paint.setTransform(density, 0, 0, density, 0, 0);
     const time = stillness.matches ? 2 : clock;
     drawSky(paint, water, { colours, hour, moon: moonAge(then?.time ?? Date.now()), south: where.north < 0, touched: stillness.matches ? Infinity : clock - touchedAt / 1000 }, time, .8);
-    if (document.body.dataset.view === 'making') drawSea(paint, water, past, { light: colours.light, time, strength: .22 });
+    drawBank(paint, water, colours, { open, homes, hour, time });
+    drawCurrent(paint, water, { middle: horizon + (near - horizon) * .62, flow, colour: colours.light, time, strength: 1 - .65 * open });
     const { x, y } = lightPlace(water, hour);
     $('light').style.left = `${Math.round(x)}px`;
     $('light').style.top = `${Math.round(Math.min(y, horizon - 14))}px`;
@@ -122,6 +143,7 @@ export function createSky(then = null) {
       const by = SUNRISE - skyHour(time, where);
       shift = Math.abs(by) < 4 ? by : 0;
     },
+    homes(count) { others = count; dirty = true; },
     begin(from, to, dawn) { course = { dawn, from, to }; turn(10); },
     end() {
       if (!course) return;

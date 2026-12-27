@@ -111,11 +111,13 @@ input:not([type=range]) {
   pointer-events: none;
   transition: visibility 0s 7s;
 }
-#night::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #02090c; opacity: 0; transition: opacity 7s ease; }
+#night::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #02090c; opacity: 0; transition: opacity 7s ease, background-color 1.2s ease; }
 [data-view=sitting] #night { visibility: visible; pointer-events: auto; transition: none; }
-[data-view=sitting] #night::before { opacity: .97; transition: opacity 9s ease 4s; }
+[data-view=sitting] #night::before { opacity: .97; transition: opacity 9s ease 4s, background-color 1.2s ease; }
 #night button { min-height: 52px; padding: 14px 18px; color: var(--soft); opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 #night.stirred button, #night button:focus-visible { opacity: 1; pointer-events: auto; }
+/* A touch lets you see how far the lines have gone. */
+#night.stirred::before { background: #02090c80; }
 
 /* In a sit at dawn the dark lifts again over its whole length, and behind it the sun rises. */
 [data-view=sitting].dawn #night::before {

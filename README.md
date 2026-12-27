@@ -1,6 +1,6 @@
 # Lines on Water
 
-**Lines on Water** is a quiet place to sit, to read or to work. Draw a line on the water, and stay as long as the line is. Silence or the sea keeps you company, and a soft bell ends it. Afterwards your line stays on the water. It grew out of **in flow**, a timer for solo writing and study, which is still here.
+**Lines on Water** is a quiet place to sit, to read or to work. Draw a line on the water, and stay as long as the line is. Silence or the sea keeps you company, and a soft bell ends it. The water is a river: it carries your line past you while you stay, the bell rings when all of it has gone by, and the river runs into your sea, where the line is kept. It grew out of **in flow**, a timer for solo writing and study, which is still here.
 
 [Use the public app](https://provatidis.com/inflow/)
 
@@ -8,9 +8,9 @@
 
 - Draw a line to choose your time, up to an hour across the screen, or past its edge to stay as long as you like. Buttons and the keyboard do the same
 - Silence or the sound of the sea, and a soft bell or none. The words that say so are the settings
-- While you stay, the line settles. A touch on the water shows how long is left, with a pause beside it
+- While you stay, the river carries your line past and the line settles. When you begin, the water comes closer until the line reaches across the whole river, so what you still see of it is the share of the time that is left. A touch on the water shows how long is left, with a pause beside it
 - Afterwards one question: how long did that feel? Only once you have answered, or skipped it, comes the time it was
-- Your sea: every stay of a minute or more leaves a line, with no totals or streaks. Touch a line to remember it, let it go, or keep a picture of the sea
+- Your sea: the river runs into it. Every stay of a minute or more leaves a line, with no totals or streaks. Touch a line to remember it, let it go, or keep a picture of the sea
 - The colours follow the hour. The sun rises and sets with the real one, and the moon has tonight's shape
 - It opens without the internet after the first visit, and keeps everything in the browser, just for you
 
@@ -18,11 +18,11 @@
 
 `dist/sit/` is a page for meditating with others, each in their own home. The first page leads to it under Together, and it is published at https://provatidis.com/inflow/sit/. It lies on the same water, under the same sky: you draw how long the sit will be, the sun goes down when the bell rings and comes back when the sit is over, and afterwards you draw how long it felt. In a sit at dawn the sun rises slowly over everyone's lines.
 
-Someone chooses a length and a start and shares the link, which holds the whole sit. Each person is one line on the water and one tone in the bell that begins it. The screen goes dark, a quiet sea stands for everyone present, and the silence after it is the end. In Chrome on Android the phone itself may go to sleep once the sit has begun, and the others still sense whoever is behind it; elsewhere, and in a sit at dawn, the page keeps the screen on. Anyone who prefers silence can choose only the bell, before the sit or by touching the dark screen during it; the same bell then comes back softly to end their sit. Then each person says how long it felt, may leave one word, and can keep the sit as a picture.
+Someone chooses a length and a start and shares the link, which holds the whole sit. Each person is one line on the water and one tone in the bell that begins it. The screen goes dark while the river carries everyone's line past, and a touch shows how far they have gone. A quiet sea stands for everyone present, and the silence after it is the end. In Chrome on Android the phone itself may go to sleep once the sit has begun, and the others still sense whoever is behind it; elsewhere, and in a sit at dawn, the page keeps the screen on. Anyone who prefers silence can choose only the bell, before the sit or by touching the dark screen during it; the same bell then comes back softly to end their sit. Then each person says how long it felt, may leave one word, and can keep the sit as a picture.
 
 A sit can also be for someone. Their name travels in the link that the others receive. Afterwards any of the sitters can give them a second link, which opens to their own bright line with everyone who sat around it, the words that were left for them, and the bell those people make. It opens in the light of the hour in which they sat. That link holds everything it shows, but no name and nothing about how long the sit felt to anyone.
 
-The link stays open afterwards. Someone who comes later finds the lines of everyone who sat there, fainter the longer ago it was, and can sit the same length with them, with their tones in the bell and the sea. Then their own line stays for whoever comes next. Each line stays for 30 days.
+The link stays open afterwards. Someone who comes later finds the lines of everyone who sat there, fainter and a little further down the river the longer ago it was, and can sit the same length with them, with their tones in the bell and the sea. Then their own line stays for whoever comes next. Each line stays for 30 days.
 
 A sit can also follow the dawn. Its link then holds a morning rather than a time, and everyone sits at their own sunrise, so the sit travels around the world with the light. When it reaches you, the lines of those it reached before you are already on the water. The page works out the sunrise itself, first from the browser's time zone and, if you ask, from your exact location. The location is used once, on the page, and is never sent or kept; the browser only remembers the time of that sunrise. Where the sun does not rise that day the sit begins when it comes closest, and where it never sets, when it is lowest. The relay cannot tell such a sit from any other.
 
@@ -106,6 +106,7 @@ They are in `dist/water/`.
 - `water.mjs`: every moment of a stay, its words, and what a touch does
 - `scene.mjs`: the sky, the water and the lines. The sun and the moon breathe slowly. A touch on them brings the night or the day; during a stay that happens without words and lasts until the stay is over.
 - `hours.mjs`: the colours of the day. The sun rises and sets with the real one, worked out from the browser's time zone, and the moon has tonight's shape. Location is never asked for.
+- `river.mjs`: the current, how a line is carried past, and the far bank, which opens where the river meets the sea. After dark there are homes on it with a light on: one on the first page, and in a sit one for each of the others who are there. Nobody is told.
 - `measure.mjs`: how long a drawn line is, and how lengths are said
 - `sound.mjs`: the bell and the sea
 - `index.html`, `sw.js`: what is left of the page's trial address. They send visitors to the first page and take back what the trial kept for opening without the internet.

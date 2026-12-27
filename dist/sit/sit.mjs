@@ -1,11 +1,11 @@
 import { SEATS, voices, closing, greeting, strike } from './bell.mjs';
 import { createSea } from './sea.mjs';
 import { createHum } from './hum.mjs';
-import { createWater } from './water.mjs?2';
-import { createSky } from './sky.mjs';
+import { createWater } from './water.mjs?3';
+import { createSky } from './sky.mjs?3';
 import { STEPS, drawnLength, share } from '../water/measure.mjs';
 import { joinRelay } from './relay.mjs';
-import { receive } from './gift.mjs?2';
+import { receive } from './gift.mjs?3';
 import { ownDawn, keepDawn, dawnOn, dawnNow, journeyOf } from './dawn.mjs';
 import { makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, isWord, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
 import { $, write, show, dayText, openSound, float, share as send, remind, savePicture } from './page.mjs';
@@ -296,6 +296,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     if (felt !== null) for (const seat of answers.keys()) shown.add(seat);
     const before = new Map([...echoes].filter(([seat]) => !shown.has(seat)));
     water.gather([...shown, ...before.keys()], mine, before);
+    sky.homes(present.filter(seat => seat !== mine).length);
   }
 
   const relay = joinRelay(id, {
@@ -677,7 +678,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       const before = echoes.size;
       const now = present.filter(seat => !echoes.has(seat)).length;
       write('heading', stoodUp ? 'You left quietly' : before ? `${peopleText(before)} sat here${name ? ` for ${name}` : ''}` : dawn ? 'Your dawn has passed' : 'This sit has ended');
-      write('detail', (dawn ? passedText() : '') + (before ? `Their ${before === 1 ? 'line is' : 'lines are'} still on the water. Sit the same ${minutes === 1 ? 'minute' : length}, and yours will stay with ${before === 1 ? 'it' : 'them'}.`
+      write('detail', (dawn ? passedText() : '') + (before ? `Their ${before === 1 ? 'line is' : 'lines are'} still on the water. Sit the same ${minutes === 1 ? 'minute' : length}, and yours will come after ${before === 1 ? 'it' : 'them'}.`
         : reached === null ? 'Looking for the lines of those who sat here.'
         : `${reached ? (dawn && dawnToday() ? 'No lines are on the water yet' : 'No lines are left on the water') : "You can't sense those who sat here right now"}, but you can still sit here for ${length}.`)
         + (now === 0 ? '' : now === 1 ? ` Someone is ${dawn ? '' : 'sitting '}here now.` : ` ${peopleText(now)} are ${dawn ? '' : 'sitting '}here now.`));
@@ -690,8 +691,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
         : next === 'over' ? ''
         : reached === false ? "You can't sense the others right now. The sit still begins on time."
         : next === 'here' && !audio ? 'Sound is unavailable in this browser. The sit will still begin and end on time.'
-        : next === 'here' && sleeps ? 'Keep this page open, with the sound on. Your phone may go to sleep while you sit. To change the sound or to leave, wake it and touch the screen.'
-        : next === 'here' ? 'Keep this page open, with the sound on. The screen will go dark. Touch it to change the sound or to leave.' : '');
+        : next === 'here' && sleeps ? 'Keep this page open, with the sound on. Your phone may go to sleep while you sit. Wake it and touch the screen to see what is left, to change the sound or to leave.'
+        : next === 'here' ? 'Keep this page open, with the sound on. The screen will go dark. Touch it to see what is left, to change the sound or to leave.' : '');
     }
     $('remind').hidden = next !== 'arriving' || startsAt - now < 1800000;
     if (dawn) {
@@ -714,6 +715,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       if (tooLate) $('dawn-by-hand').hidden = true;
       $('find-note').hidden = tooLate;
     }
+    // The river carries everyone's line past while they sit, and has carried it all by at the bell.
+    water.carry(['sitting', 'begun'].includes(next) ? Math.min(1, Math.max(0, (now - startsAt) / (ending - startsAt))) : ['asking', 'telling'].includes(next) ? 1 : 0);
     if (next === view) return;
     const before = view;
     view = next;

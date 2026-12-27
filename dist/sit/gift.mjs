@@ -1,6 +1,6 @@
 import { voices, strike } from './bell.mjs';
-import { createSky } from './sky.mjs';
-import { createWater } from './water.mjs?2';
+import { createSky } from './sky.mjs?3';
+import { createWater } from './water.mjs?3';
 import { lengthText, peopleText, noonOn } from './link.mjs';
 import { $, write, show, dayText, openSound, float, savePicture } from './page.mjs';
 

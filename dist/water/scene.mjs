@@ -130,7 +130,8 @@ export function drawLine(g, { from, to, y, size = 1, rough = 0, tall = 1, time, 
     for (let x = first; ; x = Math.min(x + step, last)) {
       const u = (x - from) / size;
       const end = Math.min(1, (x - from) / soft, (to - x) / soft);
-      const slow = Math.sin(u / 33 - time * .7 + seed);
+      // The waves run the way the river goes.
+      const slow = Math.sin(u / 33 + time * .7 + seed);
       const quick = Math.sin(u / 9 + time * 1.3 + seed * 3) * .6 + Math.sin(u / 5.3 - time * 1.7 + seed) * .4;
       g.lineTo(x, y + size * end * end * (3 - 2 * end) * (slow * 6 * tall + quick * rough * 9));
       if (x >= last) break;

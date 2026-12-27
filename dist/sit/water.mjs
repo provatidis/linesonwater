@@ -1,5 +1,6 @@
 import { voice } from './bell.mjs';
 import { LINES_STAY } from './link.mjs';
+import { carried } from '../water/river.mjs';
 
 const TAU = Math.PI * 2;
 const LETTERS = 'Commissioner, Optima, Candara, sans-serif';
@@ -25,6 +26,8 @@ export function createWater(container, canvas, { lit = false } = {}) {
   let drawnLength = 0;
   let drawnMix = 0;
   let waiting = lit ? 0 : 1;
+  let due = 0; // how much of the sit has gone by, and how far the river has carried the lines
+  let gone = 0;
   let lastFrame = performance.now();
 
   function createLine(seat) {
@@ -67,6 +70,7 @@ export function createWater(container, canvas, { lit = false } = {}) {
     // A line follows the finger closely, and gives way slowly to what comes after it.
     drawnMix += ((drawn == null ? 0 : 1) - drawnMix) * ease(drawn == null ? 1.1 : .12);
     if (drawn != null) drawnLength += (drawn - drawnLength) * (drawnMix < .05 ? 1 : ease(.05));
+    gone += (due - gone) * (Math.abs(due - gone) > .3 ? ease(1) : ease(.4));
     waiting += ((drawn === null || (order[0] === YOU && !lit) ? 1 : 0) - waiting) * ease(.5);
     for (const [seat, line] of lines) {
       const index = order.indexOf(seat);
@@ -89,7 +93,7 @@ export function createWater(container, canvas, { lit = false } = {}) {
     return since < 0 ? 0 : Math.min(1, since / .12) * Math.exp(-since * 4.2 / line.ring);
   }
 
-  function draw(context, area, shape, { now, still, mix, light, soft, scale = 1 }) {
+  function draw(context, area, shape, { now, still, mix, light, soft, scale = 1, river = 0 }) {
     const time = still ? 0 : now / 1000;
     const bottom = 26 * scale * mix;
     const middle = (area.height - bottom) / 2;
@@ -131,16 +135,22 @@ export function createWater(container, canvas, { lit = false } = {}) {
       const own = you ? drawnMix : 0;
       const before = calmLength + (drawnLength * span - calmLength) * own;
       const length = before + ((line.length ?? 0) / longest * span - before) * mix;
-      const left = calmLeft + (edge - calmLeft) * Math.max(own, mix);
+      const settled = calmLeft + (edge - calmLeft) * Math.max(own, mix);
+      // While you sit the river carries everyone along. Those who sat before you are a little
+      // ahead on it, further the longer ago it was. What each of you felt is told in the sea.
+      const ahead = ages.has(seat) ? area.width * (.07 + .2 * ages.get(seat) / LINES_STAY) : 0;
+      const away = settled - carried({ from: settled, to: settled + length }, river).from + ahead;
+      const left = settled - away * (1 - Math.max(own, mix));
       const base = middle + offset * shape.spacing;
       const ringing = energy(line, now);
       const chop = still ? 0 : line.stir * Math.min(9 * scale, 2 + shape.spacing * .4);
       const hum = still ? 0 : ringing * Math.min(9 * scale, 2 + shape.spacing * .45) * Math.cos(time * (1.6 + line.waves * .16));
       const phase = line.offset * .42 + Math.sin(line.seed) * .35;
       context.beginPath();
+      if (left + length < 0) continue;
       for (let along = 0; along <= length; along += 4) {
         const x = left + along;
-        const u = x / scale;
+        const u = (settled + along) / scale;
         const y = base
           + swell * (Math.sin(u * TAU / 230 + phase + time * .38) * .72 + Math.sin(u * TAU / 131 - time * .24 + line.seed) * .28)
           + chop * Math.sin(u * TAU / 44 + time * 4.6 + line.seed) * Math.sin(u * TAU / 170 - time * 1.7)
@@ -166,7 +176,7 @@ export function createWater(container, canvas, { lit = false } = {}) {
     if (size.width && size.height) {
       settle(elapsed, stillness.matches);
       paint.clearRect(0, 0, size.width, size.height);
-      draw(paint, size, pool, { now, still: stillness.matches, mix: feltMix, light: colour('--light'), soft: colour('--soft') });
+      draw(paint, size, pool, { now, still: stillness.matches, mix: feltMix, light: colour('--light'), soft: colour('--soft'), river: gone });
     }
     requestAnimationFrame(frame);
   }
@@ -202,6 +212,8 @@ export function createWater(container, canvas, { lit = false } = {}) {
       order.filter(seat => seat !== YOU).forEach((seat, index) => { lines.get(seat).delay = tones[index]?.delay ?? 0; });
       rungAt = performance.now();
     },
+    // How much of the sit has gone by, from 0 to 1. The river carries the lines that far.
+    carry(share) { due = share; },
     // Lets every line take the length that the sit felt.
     showFelt(answers, actual, label) { felt = { answers, actual, label }; },
     // Your own line as you draw it, from the left. null waits for you to begin, and without a share

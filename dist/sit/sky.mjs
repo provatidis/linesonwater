@@ -77,9 +77,9 @@ export function createSky(then = null) {
     return { width, height: canvas.clientHeight, edge: Math.max(24, (width - 720) / 2), horizon: box.top - top, near: box.bottom - top - 26 };
   }
   let last = 0;
-  // You sit by the river, and what everyone felt is told in the sea it runs into. For someone who
-  // comes when all is over, it has got there already.
-  const inSea = () => ['telling', 'gift'].includes(document.body.dataset.view);
+  // You sit by the river, and everyone meets in the sea it runs into. For someone who comes when
+  // all is over, it has got there already.
+  const inSea = () => ['telling', 'asking', 'measure', 'gift'].includes(document.body.dataset.view);
   let open = null;
   let flow = 0;
   let speed = 10;
@@ -98,8 +98,8 @@ export function createSky(then = null) {
     const stirring = !stillness.matches && performance.now() - stirredAt < 350;
     stir += (Number(stirring) - stir) * ease(stirring ? .2 : 2.4);
     if (course) still = .25 + .75 * Math.min(1, Math.max(0, (Date.now() - course.from) / (course.to - course.from)));
-    else still += ((document.body.dataset.view === 'asking' || inSea() ? 1 : .4) - still) * ease(2.5);
-    moonlit += ((course || document.body.dataset.view === 'asking' ? .9 : inSea() ? .4 : .7) - moonlit) * ease(1);
+    else still += ((inSea() ? 1 : .4) - still) * ease(2.5);
+    moonlit += ((course ? .9 : inSea() ? .4 : .7) - moonlit) * ease(1);
     open = open === null ? Number(inSea()) : open + (Number(inSea()) - open) * ease(1);
     if (Math.abs(open - Math.round(open)) < .004) open = Math.round(open);
     homes += (others - homes) * ease(1.5);

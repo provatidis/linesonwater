@@ -73,17 +73,17 @@ const both = [{ seat: 0, seconds: 50 }, { seat: 2, seconds: 80 }];
 assert.deepEqual((await eva.hears(message => message.type === 'felt', 'both answers')).all, both);
 assert.deepEqual((await ana.hears(message => message.type === 'felt', 'both answers')).all, both);
 
-ana.say({ type: 'word', word: 'Ησυχία' });
-assert.equal((await eva.hears(message => message.type === 'word', 'a word')).word, 'Ησυχία');
+ana.say({ type: 'word', word: 'Ησυχία, παντού 🙏' });
+assert.equal((await eva.hears(message => message.type === 'word', 'a few words')).word, 'Ησυχία, παντού 🙏');
 eva.heard.length = 0;
 ana.say({ type: 'word', word: 'again' });
 eva.say({ type: 'word', word: '<b>loud</b>' });
-eva.say({ type: 'word', word: 'two words' });
+eva.say({ type: 'word', word: 'https://elsewhere.example' });
 eva.say({ type: 'felt', seconds: 10 });
 eva.say('not json');
 eva.say('x'.repeat(5000));
 await quiet();
-assert.ok(!eva.heard.some(message => message.type === 'word' || message.type === 'felt'), 'One plain word and one answer each');
+assert.ok(!eva.heard.some(message => message.type === 'word' || message.type === 'felt'), 'A few plain words and one answer each');
 eva.say('ping');
 await eva.hears(message => message.type === 'pong', 'a pong');
 
@@ -91,12 +91,12 @@ await eva.hears(message => message.type === 'pong', 'a pong');
 const lines = message => message.type === 'echoes';
 eva.heard.length = 0;
 benTwice.say({ type: 'sat' });
-assert.deepEqual((await eva.hears(lines, 'the lines left so far')).echoes, [[0, 0], [1, 0], [2, 0]]);
+assert.deepEqual((await eva.hears(lines, 'the lines left so far')).echoes, [[0, 0, 'Ησυχία, παντού 🙏'], [1, 0], [2, 0]]);
 for (const one of [ana, benTwice, eva]) one.socket.close();
 await quiet();
 const lea = await person();
 const found = await lea.hears(message => message.type === 'hello', 'hello');
-assert.deepEqual([found.seats, found.echoes], [[], [[0, 0], [1, 0], [2, 0]]], 'The lines are still there when everyone has gone');
+assert.deepEqual([found.seats, found.echoes], [[], [[0, 0, 'Ησυχία, παντού 🙏'], [1, 0], [2, 0]]], 'The lines and what is written on them are still there when everyone has gone');
 lea.say({ type: 'sit', token: lea.token });
 assert.equal((await lea.hears(message => message.type === 'seat', 'a seat of her own')).seat, 3, 'Nobody takes a seat whose line is still there');
 await quiet();
@@ -116,5 +116,5 @@ assert.equal(new Set([3, ...given]).size, 30, 'Thirty people at once, thirty dif
 assert.equal(placed.filter(({ type }) => type === 'full').length, 1, 'The thirty-first is told the sit is full');
 
 for (const one of [lea, stranger, ...crowd]) one.socket.close();
-console.log('Passed: arriving, leaving, returning to a seat, private answers, single plain words, separate sits, lines that stay for later, and a full sit.');
+console.log('Passed: arriving, leaving, returning to a seat, private answers, a few plain words, separate sits, lines that stay for later, and a full sit.');
 process.exit(0);

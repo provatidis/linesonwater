@@ -21,7 +21,10 @@ export function createWater(container, canvas, { lit = false } = {}) {
   let size = { width: 0, height: 0 };
   let rungAt = -Infinity;
   let felt = null;
+  let feltShown = false;
   let feltMix = 0;
+  let met = false; // after the sit the lines lie calmer, with room for words between them
+  let calm = 0;
   let drawn; // your own line while you draw it: a share of the width, or null until you begin
   let drawnLength = 0;
   let drawnMix = 0;
@@ -61,6 +64,17 @@ export function createWater(container, canvas, { lit = false } = {}) {
     width: Math.min(width - 24, 330 + count * 18),
   });
 
+  // How far the river has already taken the line of someone who sat here before.
+  const aheadOf = (seat, width) => ages.has(seat) ? width * (.07 + .2 * ages.get(seat) / LINES_STAY) : 0;
+  const lengthAt = (offset, shape) => shape.width * Math.sqrt(1 - Math.min(1, Math.abs(offset) / shape.half) ** 2 * .86);
+  // The middle of some words `wide` across, so that they lie over the line of whoever left them.
+  function overLine(seat, wide, area, shape, edge) {
+    const length = lengthAt(placeOf(Math.max(0, order.indexOf(seat))) + shape.centre, shape);
+    const left = (area.width - length) / 2;
+    const at = wide >= length ? area.width / 2 : Math.max(left + wide / 2, Math.min(left + length - wide / 2, left + length * acrossOf(seat)));
+    return Math.max(wide / 2 + edge, Math.min(area.width - wide / 2 - edge, at + aheadOf(seat, area.width)));
+  }
+
   function settle(elapsed, still) {
     const ease = seconds => still ? 1 : 1 - Math.exp(-elapsed / seconds);
     const target = poolFor(order.length, size);
@@ -69,13 +83,14 @@ export function createWater(container, canvas, { lit = false } = {}) {
       const closing = key === 'spacing' && target.spacing < pool.spacing;
       pool[key] += (target[key] - pool[key]) * (pool.width ? ease(closing ? .06 : .7) : 1);
     }
-    feltMix += ((felt ? 1 : 0) - feltMix) * ease(1.1);
+    feltMix += ((feltShown ? 1 : 0) - feltMix) * ease(1.1);
+    calm += ((met || feltShown ? 1 : 0) - calm) * ease(1.6);
     // A line follows the finger closely, and gives way slowly to what comes after it.
     drawnMix += ((drawn == null ? 0 : 1) - drawnMix) * ease(drawn == null ? 1.1 : .12);
     if (drawn != null) drawnLength += (drawn - drawnLength) * (drawnMix < .05 ? 1 : ease(.05));
     besideMix += ((beside === null ? 0 : 1) - besideMix) * ease(1.2);
     besideLater += ((beside ?? 0) - besideLater) * ease(1.2);
-    gone += (due - gone) * (Math.abs(due - gone) > .3 ? ease(1) : ease(.4));
+    gone += (due - gone) * (gone < 0 ? ease(1.3) : Math.abs(due - gone) > .3 ? ease(1) : ease(.4));
     waiting += ((drawn === null || (order[0] === YOU && !lit) ? 1 : 0) - waiting) * ease(.5);
     for (const [seat, line] of lines) {
       const index = order.indexOf(seat);
@@ -98,14 +113,14 @@ export function createWater(container, canvas, { lit = false } = {}) {
     return since < 0 ? 0 : Math.min(1, since / .12) * Math.exp(-since * 4.2 / line.ring);
   }
 
-  function draw(context, area, shape, { now, still, mix, light, soft, scale = 1, river = 0 }) {
+  function draw(context, area, shape, { now, still, mix, light, soft, scale = 1, river = 0, rest = calm }) {
     const time = still ? 0 : now / 1000;
     const bottom = 26 * scale * mix;
     const middle = (area.height - bottom) / 2;
     const span = Math.min(area.width - MARGIN * 2 * scale, WIDEST * scale);
     const edge = (area.width - span) / 2;
     const longest = felt ? Math.max(felt.actual, ...felt.answers.values()) * 1.06 : 1;
-    const swell = Math.min(11 * scale, shape.spacing * .4) * (1 - .45 * mix);
+    const swell = Math.min(11 * scale, shape.spacing * .4) * (1 - .45 * rest);
     context.lineCap = 'round';
     context.lineJoin = 'round';
 
@@ -146,8 +161,7 @@ export function createWater(container, canvas, { lit = false } = {}) {
       if (line.presence < .01 || line.offset === null) continue;
       const you = seat === order[0];
       const offset = line.offset + shape.centre;
-      const reach = Math.min(1, Math.abs(offset) / shape.half);
-      const calmLength = shape.width * Math.sqrt(1 - reach * reach * .86) * (.7 + .3 * line.presence);
+      const calmLength = lengthAt(offset, shape) * (.7 + .3 * line.presence);
       const calmLeft = (area.width - calmLength) / 2 + Math.sin(line.seed * 3) * Math.min(9 * scale, shape.width * .02);
       const own = you ? drawnMix : 0;
       const before = calmLength + (drawnLength * span - calmLength) * own;
@@ -155,8 +169,10 @@ export function createWater(container, canvas, { lit = false } = {}) {
       const settled = calmLeft + (edge - calmLeft) * Math.max(own, mix);
       // While you sit the river carries everyone along. Those who sat before you are a little
       // ahead on it, further the longer ago it was. What each of you felt is told in the sea.
-      const ahead = ages.has(seat) ? area.width * (.07 + .2 * ages.get(seat) / LINES_STAY) : 0;
-      const away = settled - carried({ from: settled, to: settled + length }, river).from + ahead;
+      const ahead = aheadOf(seat, area.width);
+      // Afterwards it brings you all together again: yours comes first, and then the others beside it.
+      const away = (river < 0 ? river * (1 + Math.abs(line.offset) * .45) * (area.width + 8 - settled)
+        : settled - carried({ from: settled, to: settled + length }, river).from) + ahead;
       const left = settled - away * (1 - Math.max(own, mix));
       const base = middle + offset * shape.spacing;
       const ringing = energy(line, now);
@@ -231,8 +247,14 @@ export function createWater(container, canvas, { lit = false } = {}) {
     },
     // How much of the sit has gone by, from 0 to 1. The river carries the lines that far.
     carry(share) { due = share; },
-    // Lets every line take the length that the sit felt.
-    showFelt(answers, actual, label) { felt = { answers, actual, label }; },
+    // Brings everyone's lines in again from upstream, once the sit is over.
+    reunite() { gone = -1; due = 0; },
+    meet() { met = true; },
+    // Lets every line take the length that the sit felt, until the people are shown again.
+    showFelt(answers, actual, label) { felt = { answers, actual, label }; feltShown = true; },
+    showPeople() { feltShown = false; },
+    // How high the water has to be for everyone's words to have a place above their line.
+    roomFor: count => 44 + (count + 1) * (count > 9 ? 30 : 36),
     // Your own line as you draw it, from the left. null waits for you to begin, and without a share
     // the line goes back among the others.
     draw(share) { drawn = share; },
@@ -240,12 +262,14 @@ export function createWater(container, canvas, { lit = false } = {}) {
     beside(later) { beside = later; },
     shareAt: x => (x - (size.width - Math.min(size.width - MARGIN * 2, WIDEST)) / 2) / Math.min(size.width - MARGIN * 2, WIDEST),
     acrossOf,
+    middleOf: (seat, wide) => overLine(seat, wide, size, poolFor(order.length, size), 16),
     heightOf(seat) {
       const index = Math.max(0, order.indexOf(seat));
       const shape = poolFor(order.length, size);
       return size.height / 2 + (placeOf(index) + shape.centre) * shape.spacing;
     },
-    // `backdrop` paints the sky of that hour and says which light it gives.
+    // Everyone's lines with the words on them. `backdrop` paints the sky of that hour and says which
+    // light it gives.
     picture({ title, detail, words = [], backdrop }) {
       const scale = 2;
       const card = document.createElement('canvas');
@@ -261,16 +285,16 @@ export function createWater(container, canvas, { lit = false } = {}) {
       context.save();
       context.translate(0, 310);
       const scaled = { spacing: shape.spacing * scale, centre: shape.centre, half: shape.half, width: shape.width * scale };
-      draw(context, area, scaled, { now: performance.now(), still: true, mix: felt ? 1 : 0, light, soft: '#dbe7e4', scale });
+      draw(context, area, scaled, { now: performance.now(), still: true, mix: 0, rest: 1, light, soft: '#dbe7e4', scale });
       context.textAlign = 'center';
       context.lineJoin = 'round';
-      context.lineWidth = 12;
+      context.lineWidth = Math.min(12, scaled.spacing * .3);
       context.strokeStyle = water;
       context.fillStyle = '#f4f9f6';
-      context.font = `${Math.max(24, Math.min(36, scaled.spacing * .9))}px ${LETTERS}`;
+      context.font = `${Math.max(17, Math.min(36, scaled.spacing * .8))}px ${LETTERS}`;
       for (const [seat, word] of words) {
-        const y = area.height / 2 + (placeOf(order.indexOf(seat)) + shape.centre) * scaled.spacing - 8;
-        const x = area.width * acrossOf(seat);
+        const y = area.height / 2 + (placeOf(order.indexOf(seat)) + shape.centre) * scaled.spacing - Math.min(20, scaled.spacing * .3);
+        const x = overLine(seat, context.measureText(word).width, area, scaled, 30);
         context.strokeText(word, x, y);
         context.fillText(word, x, y);
       }

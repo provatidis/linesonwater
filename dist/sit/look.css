@@ -1,8 +1,8 @@
 /* The sit page lies on the water of the first page and builds on ../water/water.css. */
 
 main { grid-template-rows: auto minmax(150px, 1fr) auto; }
-/* What everyone felt needs room, and the rest can be scrolled to. */
-[data-view=telling] main { grid-template-rows: auto minmax(240px, 1fr) auto; }
+/* Everyone's words need room above their line, and the rest can be scrolled to. */
+:is([data-view=telling], [data-view=measure]) main { grid-template-rows: auto minmax(max(240px, var(--crowd, 0px)), 1fr) auto; }
 
 /* The header reaches down to the horizon, which lies where it does on the first page. */
 header { min-height: max(20vh, 64px + env(safe-area-inset-top)); min-height: max(20svh, 64px + env(safe-area-inset-top)); }
@@ -22,6 +22,11 @@ main:has(.unseen:focus-visible) #water::after { content: ""; position: absolute;
   animation: float 60s ease-in-out forwards;
 }
 [data-view=gift] #words span { animation-duration: 17s; }
+/* What the people in a sit leave for each other stays on their lines. */
+#words .stays { max-width: calc(100% - 32px); font-size: 1.0625rem; line-height: 1.2; transform: translate(-50%, calc(-100% - 9px)); transition: top .9s, left .9s; animation: settle 2.6s ease-out backwards; }
+#words { transition: opacity 1.2s; }
+body:not([data-view=telling], [data-view=gift]) #words { opacity: 0; }
+@keyframes settle { from { opacity: 0; transform: translate(-50%, calc(-100% + 6px)); } }
 @keyframes float {
   0% { opacity: 0; transform: translate(-50%, -34px); }
   6% { opacity: 1; }
@@ -38,7 +43,8 @@ main:has(.unseen:focus-visible) #water::after { content: ""; position: absolute;
 [data-view=making] #heading { min-width: min(8.2em, 56vw); }
 [data-view=making] .step { display: block; }
 #detail, #wave { max-width: 38ch; color: var(--soft); font-size: 1rem; text-wrap: balance; }
-#wave { color: var(--light); }
+#wave, #with { color: var(--light); }
+#with { max-width: 38ch; font-size: 1.0625rem; text-wrap: balance; }
 
 form, .after, #giving, .choice { display: grid; justify-items: center; gap: 12px; width: 100%; }
 .choice { gap: 0; }
@@ -52,6 +58,7 @@ form, .after, #giving, .choice { display: grid; justify-items: center; gap: 12px
 .tabs :is(a, button) { position: relative; min-height: 48px; padding: 10px 11px 14px; color: inherit; text-decoration: none; }
 .tabs [aria-pressed=true]::after { content: ""; position: absolute; inset: auto 11px 8px; height: 3px; border-radius: 3px; background: var(--light); }
 #rises { min-height: 3em; text-wrap: balance; }
+#word-note { text-wrap: balance; }
 nav.tabs { gap: 6px; }
 nav.tabs :is(a, button) {
   padding: 10px 16px 14px;
@@ -60,7 +67,7 @@ nav.tabs :is(a, button) {
 }
 
 .small { max-width: 44ch; color: var(--soft); font-size: .9375rem; text-wrap: pretty; }
-.small:empty, .error:empty { display: none; }
+.small:empty, .error:empty, #with:empty, #company:empty { display: none; }
 #note { user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .small :is(a, button) {
   color: var(--ink);
@@ -88,7 +95,7 @@ input:not([type=range]) {
   -webkit-user-select: text;
 }
 .word-row { display: flex; gap: 8px; width: 100%; }
-.word-row button { flex: none; }
+.word-row button { flex: none; padding-inline: 20px; font-size: 1.0625rem; }
 
 #announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -117,8 +124,12 @@ input:not([type=range]) {
 #night::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #02090c; opacity: 0; transition: opacity 7s ease, background-color 7s ease; }
 [data-view=sitting] #night { visibility: visible; pointer-events: auto; transition: none; }
 [data-view=sitting] #night::before { opacity: var(--dim); transition: opacity var(--dusk) ease-in-out, background-color var(--again) ease-in-out; }
-#night button { min-height: 52px; padding: 14px 18px; color: var(--soft); opacity: 0; pointer-events: none; transition: opacity .6s ease; }
-#night.stirred button, #night button:focus-visible { opacity: 1; pointer-events: auto; }
+#night :is(p, button) { color: var(--soft); opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+#night button { min-height: 52px; padding: 14px 18px; }
+#company { flex: 0 0 100%; margin: 0; text-align: center; font-size: 1.1875rem; }
+#night.stirred :is(p, button), #night button:focus-visible { opacity: 1; }
+#night.stirred button, #night button:focus-visible { pointer-events: auto; }
+#night #company { color: var(--ink); }
 /* A touch, or waking the phone, brings the light back for a moment. Then it fades again, slowly too. */
 #night.stirred::before { background: #02090c00; transition: opacity var(--dusk) ease-in-out, background-color 1.2s ease; }
 

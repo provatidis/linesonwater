@@ -9,6 +9,9 @@ const LINES_STAY = 30;
 // Longer than any sit, for a phone that never wakes again.
 const HOLD_FOR = 3 * 60 * 60 * 1000;
 
+// As many words as fit on a line, in letters, emoji and simple signs. The page checks the same.
+const WORDS = /^(?=.*[\p{L}\p{N}\p{Extended_Pictographic}])[\p{L}\p{M}\p{N}\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f .,;:!?'’"“”«»()·…–—+&-]{1,40}$/u;
+
 const today = () => Math.floor(Date.now() / DAY);
 
 export default {
@@ -22,10 +25,10 @@ export default {
 };
 
 // One sit. It knows which seats are taken and, afterwards, which lines were left on the water:
-// their seat, how long the sit felt from there, and the day. Each line stays for 30 days, for
-// anyone who opens the link later. It holds no names, addresses, lengths or start times, and
-// words pass through without being kept. While a phone sleeps it keeps that person's place, so
-// that nobody seems to leave because their screen went dark.
+// their seat, how long the sit felt from there, the day, and the few words someone may have written
+// on theirs. Each line stays for 30 days, for anyone who opens the link later, and its words go
+// with it. It holds no names, addresses, lengths or start times. While a phone sleeps it keeps
+// that person's place, so that nobody seems to leave because their screen went dark.
 export class Sit extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -37,6 +40,7 @@ export class Sit extends DurableObject {
     // A seat has a day once someone has sat there to the end.
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS sitters (token TEXT PRIMARY KEY, seat INTEGER NOT NULL, felt INTEGER, spoke INTEGER NOT NULL DEFAULT 0, day INTEGER)');
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS held (token TEXT PRIMARY KEY, seat INTEGER NOT NULL, until INTEGER NOT NULL)');
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS words (seat INTEGER PRIMARY KEY, word TEXT NOT NULL)');
   }
 
   async fetch() {
@@ -82,11 +86,15 @@ export class Sit extends DurableObject {
 
   fade() {
     this.ctx.storage.sql.exec('DELETE FROM sitters WHERE day <= ?', today() - LINES_STAY);
+    this.clearWords();
   }
 
-  // The lines left on the water, each with its age in days.
+  // Words go with their line.
+  clearWords() { this.ctx.storage.sql.exec('DELETE FROM words WHERE seat NOT IN (SELECT seat FROM sitters WHERE day IS NOT NULL)'); }
+
+  // The lines left on the water, each with its age in days and the words on it, if there are any.
   echoes() {
-    return this.ctx.storage.sql.exec('SELECT seat, day FROM sitters WHERE day IS NOT NULL ORDER BY seat').toArray().map(({ seat, day }) => [seat, today() - day]);
+    return this.ctx.storage.sql.exec('SELECT sitters.seat, day, word FROM sitters LEFT JOIN words ON words.seat = sitters.seat WHERE day IS NOT NULL ORDER BY sitters.seat').toArray().map(({ seat, day, word }) => word ? [seat, today() - day, word] : [seat, today() - day]);
   }
 
   tell(message, { except, only = () => true } = {}) {
@@ -133,6 +141,7 @@ export class Sit extends DurableObject {
         return;
       }
       sql.exec('DELETE FROM sitters WHERE seat = ? AND day IS NOT NULL', oldest);
+      this.clearWords();
       free.push(oldest);
       this.tell({ type: 'echoes', echoes: this.echoes() });
     }
@@ -170,9 +179,12 @@ export class Sit extends DurableObject {
 
   word(socket, word) {
     const me = socket.deserializeAttachment();
-    if (me.seat === null || typeof word !== 'string' || !/^\p{L}[\p{L}\p{M}'’-]{0,19}$/u.test(word)) return;
+    if (me.seat === null || typeof word !== 'string' || !WORDS.test(word)) return;
+    this.sat(socket);
     const changed = this.ctx.storage.sql.exec('UPDATE sitters SET spoke = 1 WHERE token = ? AND spoke = 0', me.token);
-    if (changed.rowsWritten) this.tell({ type: 'word', seat: me.seat, word });
+    if (!changed.rowsWritten) return;
+    this.ctx.storage.sql.exec('INSERT OR REPLACE INTO words (seat, word) VALUES (?, ?)', me.seat, word);
+    this.tell({ type: 'word', seat: me.seat, word });
   }
 
   async webSocketClose(socket) {

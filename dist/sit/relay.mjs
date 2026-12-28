@@ -6,6 +6,7 @@ export function joinRelay(id, on) {
   let socket = null;
   let token = null;
   let answer = null;
+  let said = null;
   let done = false;
   let holding = false;
   let retry = 0;
@@ -48,6 +49,7 @@ export function joinRelay(id, on) {
         on.seat(message.seat);
         if (done) say({ type: 'sat' }); else if (holding) say({ type: 'hold' });
         if (answer !== null) say({ type: 'felt', seconds: answer });
+        if (said !== null) say({ type: 'word', word: said });
       } else if (message.type === 'full') on.full();
       else if (message.type === 'felt') on.felt(message.all);
       else if (message.type === 'word') on.word(message.seat, message.word);
@@ -103,7 +105,7 @@ export function joinRelay(id, on) {
   return {
     sit(mine) {
       token = mine;
-      answer = null;
+      answer = said = null;
       done = holding = false;
       say({ type: 'sit', token });
     },
@@ -116,7 +118,8 @@ export function joinRelay(id, on) {
     // You sat to the end, and your line stays on the water.
     sat() { done = true; say({ type: 'sat' }); },
     felt(seconds) { answer = seconds; say({ type: 'felt', seconds }); },
-    word(word) { say({ type: 'word', word }); },
+    // What was written while the connection was down is sent when it comes back.
+    word(word) { said = word; say({ type: 'word', word }); },
     // Gives up the seat but keeps watching, so that you can come back.
     rise() {
       this.goodbye();

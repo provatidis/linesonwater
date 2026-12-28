@@ -1,4 +1,5 @@
 import { SEATS } from './bell.mjs';
+import { isWords } from './words.mjs';
 
 // Only for copies of the sit page that a browser still holds from before it was drawn on.
 export const LENGTHS = [1, 10, 20, 30, 45, 60];
@@ -17,7 +18,8 @@ function unpack(data) {
   } catch { return null; }
 }
 
-export const isWord = text => /^\p{L}[\p{L}\p{M}'’-]{0,19}$/u.test(text);
+// Under its old name for copies of the sit page that a browser still holds.
+export { isWords as isWord };
 export const isName = text => /^\p{L}[\p{L}\p{M}\p{N} .,&'’-]{0,29}$/u.test(text);
 
 // A sit is nothing more than its link: a private id, a start, a length, and sometimes whom it is for.
@@ -26,7 +28,7 @@ export const makeSit = (startsAt, minutes, name = '') => ({ id: makeId(), starts
 // A sit can also begin at dawn. Its link holds only the morning, since everyone's sunrise is their own.
 export const makeDawn = (dawn, minutes, name = '') => ({ id: makeId(), dawn, minutes, name });
 
-const toStart = ({ startsAt, dawn }) => dawn ? `dawn-${dawn.replaceAll('-', '')}` : (startsAt / 1000).toString(36);
+const toStart = ({ startsAt, dawn }) => dawn ? `dawn-${dawn.replaceAll('-', '')}` : Math.round(startsAt / 1000).toString(36);
 function fromStart(text) {
   const match = /^dawn-(\d{4})(\d\d)(\d\d)$/.exec(text);
   if (!match) return { startsAt: parseInt(text, 36) * 1000 };
@@ -54,19 +56,20 @@ export function fromHash(hash) {
 // What someone receives when others have sat for them: who was there, as seats, and the words
 // they left. It says nothing of names, nor of how long the sit felt to anyone.
 export function toGift({ startsAt, dawn, minutes, people }) {
-  const all = people.map(([seat, word = '']) => seat.toString(36) + word).join('.');
+  const all = people.map(([seat, word = '']) => `\n${seat.toString(36)}${word}`).join('');
   return `#gift.${toStart({ startsAt, dawn })}.${pack(all)}.${minutes}`;
 }
 
 export function fromGift(hash) {
-  const match = /^#gift\.([a-z0-9]{6,7}|dawn-\d{8})\.([\w-]{1,5000})\.(\d{1,3})$/.exec(hash);
+  const match = /^#gift\.([a-z0-9]{6,7}|dawn-\d{8})\.([\w-]{1,8000})\.(\d{1,3})$/.exec(hash);
   const all = match && unpack(match[2]);
   if (!all) return null;
   const minutes = Number(match[3]);
-  const people = all.split('.').map(one => [parseInt(one[0], 36), one.slice(1)]);
+  // Gifts from before a few words could be left have a full stop between people.
+  const people = (all[0] === '\n' ? all.slice(1).split('\n') : all.split('.')).map(one => [parseInt(one[0], 36), one.slice(1)]);
   const start = fromStart(match[1]);
   if (!start || minutes < 1 || minutes > 180 || new Set(people.map(([seat]) => seat)).size !== people.length) return null;
-  if (!people.every(([seat, word]) => seat >= 0 && seat < SEATS && (!word || isWord(word)))) return null;
+  if (!people.every(([seat, word]) => seat >= 0 && seat < SEATS && (!word || isWords(word)))) return null;
   return { ...start, minutes, people };
 }
 

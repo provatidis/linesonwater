@@ -1,19 +1,22 @@
 import { SEATS, voices, closing, greeting, strike } from './bell.mjs';
 import { createSea } from './sea.mjs';
 import { createHum } from './hum.mjs';
-import { createWater } from './water.mjs?6';
-import { createSky } from './sky.mjs?6';
+import { createWater } from './water.mjs?7';
+import { createSky } from './sky.mjs?7';
 import { STEPS, drawnLength, share } from '../water/measure.mjs';
+import { createWriting, isWords, tidy } from './words.mjs';
 import { joinRelay } from './relay.mjs';
-import { receive } from './gift.mjs?6';
+import { receive } from './gift.mjs?7';
 import { ownDawn, keepDawn, dawnOn, dawnNow, journeyOf } from './dawn.mjs';
-import { makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, isWord, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
-import { $, write, show, dayText, openSound, float, share as send, remind, savePicture } from './page.mjs';
+import { makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
+import { $, write, show, dayText, openSound, share as send, remind, savePicture } from './page.mjs';
 
 const sit = fromHash(location.hash);
 const gift = fromGift(location.hash);
 const page = location.origin + location.pathname;
 addEventListener('hashchange', () => location.reload());
+// What there is to see once you have sat.
+const AFTER = ['telling', 'asking', 'measure'];
 
 if (gift) receive(gift); else if (sit) attend(sit); else make();
 
@@ -173,17 +176,21 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   let mine = null;
   let present = [];
   let reached = null;
+  let lostAt = null;
+  let known = false; // whether this page has learned who was here when the sit ended
   let full = false;
   let felt = null;
   let answers = new Map();
-  let waitingWords = [];
+  // What each person has left on their line. It is shown once you have sat too.
   const words = new Map();
+  let after = 'telling'; // what you look at when the sit is over: the people, or how long it felt
   // Everyone who was there when the silence came. They stay on the water when they close the page.
   let sitters = null;
   let slept = false; // whether this phone may have missed who came and went before the end
   // The lines left by everyone who has sat here, with their age in days.
   let echoes = new Map();
   let echoing = false;
+  let earlier = null; // the lines that were already here when yours began
   const newcomer = !pastSits().length;
   const cameLater = () => startsAt > firstStart;
   const clock = () => Date.now() + clockOffset;
@@ -195,9 +202,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   const sky = createSky();
   if (sunrise?.sun === 'rises') sky.risesAt(sunrise.time);
   const water = createWater($('water'), $('lines'));
+  const writing = createWriting(water, $('words'));
 
   let token;
   try { token = sessionStorage.getItem(`in-flow-seat-${id}`); } catch {}
+  const returning = Boolean(token);
   token ||= crypto.randomUUID();
   try { sessionStorage.setItem(`in-flow-seat-${id}`, token); } catch {}
 
@@ -211,7 +220,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   }
 
   // Afterwards the page can be closed and opened again, and the sit is still there.
-  const kept = recall(id);
+  let kept = recall(id);
   if (kept) {
     seated = true;
     ({ seat: mine, seatedAt, startsAt, felt } = kept);
@@ -221,6 +230,9 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       if (long !== null) answers.set(seat, long);
       if (word) words.set(seat, word);
     }
+    // Shortly after the bell a page that was only loaded again still has its seat among the others,
+    // and can still leave a few words. The relay knows it for two hours.
+    if (returning && Date.now() < ending + 3600000) kept = null;
   }
 
   // Sound. Everything is placed ahead of time on the audio clock, so that the bell and the
@@ -331,12 +343,26 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
 
   // The others
 
+  // The people who are here with you. Where everyone has a time of their own, the lines of those
+  // who sat earlier are company too, but they are not here.
+  const apart = () => Boolean(dawn) || cameLater();
+  const others = () => (sitters ?? present).filter(seat => seat !== mine && !(apart() && (earlier ?? echoes).has(seat)));
+  // A connection that drops for a moment changes nothing about who is here.
+  const sensing = () => reached || (lostAt !== null && Date.now() - lostAt < 10000);
+  // Whoever has a line before anyone could have sat here a second time was in this sit, even if
+  // they had closed their page before this phone woke.
+  function countIn() {
+    if (sitters && !kept && !apart() && clock() < ending + seconds * 1000) sitters = [...new Set([...sitters, ...echoes.keys()])];
+  }
+
   function gather() {
     const shown = new Set(sitters ?? present);
     if (mine !== null) shown.add(mine);
     if (felt !== null) for (const seat of answers.keys()) shown.add(seat);
     const before = new Map([...echoes].filter(([seat]) => !shown.has(seat)));
     water.gather([...shown, ...before.keys()], mine, before);
+    document.body.style.setProperty('--crowd', `${water.roomFor(shown.size + before.size)}px`);
+    if (view === 'telling') writing.show(words);
     sky.homes(present.filter(seat => seat !== mine).length);
   }
 
@@ -344,16 +370,19 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     // A phone that is half asleep hears the time late, so during a sit the clock is left alone.
     clock(offset) { if (view !== 'sitting') clockOffset = offset; },
     reach(now) {
+      if (now) lostAt = null; else if (reached) lostAt = Date.now();
       reached = now;
-      if (view === 'telling') $('stay-note').hidden = !now;
       update();
+      tell();
     },
     echoes(lines) {
       echoes = new Map(lines);
+      if (!kept) for (const seat of words.keys()) if (seat !== mine && !echoes.has(seat)) words.delete(seat);
+      for (const [seat, , word] of lines) if (word) words.set(seat, word);
+      countIn();
       gather();
       compose();
-      if (kept) tell();
-      if (name && view === 'telling') offer();
+      tell();
       update();
     },
     seats(seats, afresh) {
@@ -368,12 +397,16 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       if (seated && phase === 'arriving') {
         const arrived = seats.filter(seat => !before.includes(seat) && seat !== mine);
         arrived.forEach(greet);
-        if (arrived.length) $('announcement').textContent = 'Someone has arrived.';
+        if (arrived.length) {
+          $('announcement').textContent = `${ofYou(others().length + 1)} are here.`;
+          for (const part of [$('heading'), $('what')]) part.animate([{ opacity: .15 }, { opacity: 1 }], { duration: 1400, easing: 'ease-out' });
+        }
         compose();
       } else if (seated && phase === 'sitting') {
         if (withSea) sea?.gather(water.seats(), 6); else compose();
       }
       update();
+      tell();
     },
     seat(seat) {
       const first = mine === null;
@@ -393,7 +426,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     },
     felt(all) {
       answers = new Map(all.map(({ seat, seconds: long }) => [seat, long]));
-      if (felt !== null) { gather(); tell(); }
+      if (felt !== null) { gather(); if (after === 'measure') measure(); keep(); }
     },
     word(seat, word) {
       hear(seat, word);
@@ -401,15 +434,9 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   });
 
   function hear(seat, word) {
-    // While you still sit, a word belongs to the people it was left among.
-    if (seated && !kept && clock() < ending) return;
-    if (name) words.set(seat, word);
-    if (view !== 'telling') {
-      if (view === 'asking') waitingWords.push([seat, word]);
-      return;
-    }
-    float(water, seat, word);
-    if (name) { offer(); keep(); }
+    words.set(seat, word);
+    if (view === 'telling' && seat !== mine) $('announcement').textContent = `Someone left a few words: ${word}`;
+    tell();
   }
 
   // Taking and leaving a seat
@@ -444,8 +471,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     ending = endsAt({ startsAt, minutes });
     token = crypto.randomUUID();
     try { sessionStorage.setItem(`in-flow-seat-${id}`, token); } catch {}
-    rippling = slept = false;
-    sitters = null;
+    rippling = slept = known = false;
+    sitters = earlier = null;
   }
   function stand() {
     echoing = false;
@@ -453,7 +480,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     ending = firstEnding;
     seated = false;
     stoodUp = true;
-    mine = null;
+    mine = earlier = null;
     rememberSitting(null);
     relay.rise();
     hush();
@@ -585,6 +612,18 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     $('answer').disabled = false;
     update();
   });
+  $('wonder').addEventListener('click', () => {
+    after = felt === null ? 'asking' : 'measure';
+    if (felt === null) water.draw(guess === null ? null : guess / range.max * share(60)); else measure();
+    update(true);
+  });
+  $('back').addEventListener('click', () => {
+    if (after === 'asking') water.reunite();
+    after = 'telling';
+    water.showPeople();
+    water.draw();
+    update(true);
+  });
   onWater(water, () => view === 'asking', across => {
     $('felt').value = across / share(60) * range.max;
     $('felt').dispatchEvent(new Event('input'));
@@ -601,28 +640,56 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       answers.set(mine, felt);
       relay.felt(felt);
     }
+    after = 'measure';
     gather();
+    measure();
+    keep();
     update(true);
-    tell();
-    waitingWords.splice(0).forEach(([seat, word]) => float(water, seat, word));
   });
 
-  function tell() {
+  // How long it was, beside how long it felt to each of you.
+  function measure() {
     const actual = lengthText(sat());
     water.showFelt(answers, sat(), actual);
     water.draw();
     const different = new Set(answers.values()).size;
+    write('heading', `It was ${actual}`);
+    write('detail', `It felt like ${lengthText(felt)} to you.` + (answers.size < 2 ? ''
+      : different === 1 ? ' It felt the same to everyone who answered.'
+      : ` The same ${sat() === 60 ? 'minute' : actual}, ${numberText(different)} different lengths.`));
+  }
+
+  // First of all come the people and what they have to say.
+  function tell() {
+    if (view !== 'telling') return;
+    writing.show(words);
+    const company = others().length;
     // Coming back to a sit, the first thing to know is that others have been here since.
     const since = kept ? [...echoes.keys()].filter(seat => !kept.people.some(([one]) => one === seat)).length : 0;
-    write('heading', since ? `${peopleText(since)} ${since === 1 ? 'has' : 'have'} sat with your ${kept.people.length === 1 ? 'line' : 'lines'} since` : `It was ${actual}`);
-    write('detail', `${since ? `It was ${actual}. ` : ''}It felt like ${lengthText(felt)} to you.` + (answers.size < 2 ? ''
-      : different === 1 ? ' It felt the same to everyone here.'
-      : ` The same ${sat() === 60 ? 'minute' : actual}, ${numberText(different)} different lengths.`));
+    const alone = known && !kept && !apart() && !company;
+    const theirs = [...words.keys()].some(seat => seat !== mine);
+    const together = satText();
+    write('heading', since ? `${peopleText(since)} ${since === 1 ? 'has' : 'have'} sat with your ${kept.people.length === 1 ? 'line' : 'lines'} since`
+      : together || (alone ? 'This time you sat alone' : 'Welcome back'));
+    write('with', since ? together : '');
+    write('detail', !known && !kept ? 'You can’t sense the others right now. They appear when the connection is back.'
+      : alone ? 'Your line stays on the water for whoever comes next.'
+      : kept && kept.people.length === 1 && !since ? 'Your line is still on the water, for whoever comes next.'
+      : kept || !together ? ''
+      : apart() ? (theirs ? 'What they left is on their lines.' : '')
+      : !words.has(mine) ? 'Each line is one of you.'
+      : theirs ? '' : 'What the others leave will appear on their lines.');
     if (name) offer();
+    $('word-form').hidden = Boolean(kept) || words.has(mine);
+    // The words come first, and then the gift that carries them.
+    $('give').className = $('word-form').hidden ? 'go' : 'plain';
+    $('wonder').hidden = Boolean(kept) && felt === null;
+    write('wonder', felt === null ? 'How long did it feel?' : 'How long it felt');
+    write('back', water.seats().length > 1 ? 'Back to the others' : 'Back');
     $('stay-note').hidden = !reached;
     write('stay-text', passing() && !cameLater() ? `${whereDawnIs()} Whoever it reaches next will sit with your line too, and it stays for ${LINES_STAY} days.`
       : cameLater() || dawn ? `Whoever comes next will sit with your line too, for ${LINES_STAY} days.`
-      : `Someone missed it? The same link stays open, and they can sit with your ${water.seats().length === 1 ? 'line' : 'lines'}. Each line stays for ${LINES_STAY} days.`);
+      : `Someone missed it? The same link stays open for ${LINES_STAY} days, and they can sit with your ${water.seats().length === 1 ? 'line' : 'lines'}.`);
     keep();
   }
 
@@ -633,19 +700,16 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     const all = people();
     const link = page + toGift({ startsAt, dawn: cameLater() ? undefined : dawn, minutes, people: all.map(([seat, , word]) => [seat, word]) });
     $('see-gift').href = link;
-    const spoken = all.filter(([, , word]) => word).length;
-    const lines = all.length === 1 ? 'your line' : `${numberText(all.length)} lines`;
-    const left = spoken ? `, ${numberText(spoken)} ${spoken === 1 ? 'word' : 'words'}` : '';
-    write('give-note', all.length === 1 ? `A page with ${lines}${left} and your bell.`
-      : `A page with your ${lines}${left} so far, and the bell you make together. ${cameLater() ? `${name} may already have one from before you came.` : "It's enough if one of you sends it."}`);
+    const spoken = all.some(([, , word]) => word);
+    write('give-note', all.length === 1 ? `A page with your line${spoken ? ', your words' : ''} and your bell.`
+      : `A page with your ${numberText(all.length)} lines${spoken ? ', the words on them so far' : ''} and the bell you make together. ${cameLater() ? `${name} may already have one from before you came.` : "It's enough if one of you sends it."}`);
     return link;
   }
   if (name) {
     $('giving').hidden = false;
     $('give').textContent = `Give it to ${name}`;
-    $('save-picture').className = 'plain';
-    $('word-label').textContent = `Leave one word for ${name}, if you like`;
-    $('word-note').textContent = `It floats for a minute, and goes with what you give ${name}.`;
+    $('word-label').textContent = `Leave a few words for ${name}`;
+    $('word-note').textContent = `They go with what you give ${name}, and everyone who sits here can read them, for ${LINES_STAY} days.`;
     $('give').addEventListener('click', () => send({ title: 'For you', text: 'This is for you.', url: offer() }, $('give')));
   }
 
@@ -661,26 +725,53 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   }
   $('word-form').addEventListener('submit', event => {
     event.preventDefault();
-    const word = $('word').value.trim();
-    if (!isWord(word)) {
-      $('word-note').textContent = 'Just one word, in letters.';
+    const word = tidy($('word').value);
+    if (!isWords(word)) {
+      $('word-note').textContent = word ? 'Just letters, emoji and simple signs, please.' : 'A word is enough, or an emoji.';
       $('word').focus();
       return;
     }
-    if (reached) relay.word(word); else hear(mine, word);
-    $('word-form').hidden = true;
-    $('announcement').textContent = `Your word is on the water: ${word}`;
+    relay.word(word);
+    $('announcement').textContent = `On your line: ${word}`;
+    hear(mine, word);
+    // The words are on the water, which may be out of sight behind a keyboard.
+    $('word').blur();
+    scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   $('save-picture').addEventListener('click', () => {
     const everyone = water.seats().length;
     const day = dawn && !cameLater() ? `at dawn, ${dayText(startsAt)}` : dayText(startsAt);
     const backdrop = (context, place) => sky.backdrop(context, place, { time: startsAt, dawn: Boolean(dawn) && !cameLater() });
-    savePicture(water.picture(name
-      ? { title: `${peopleText(everyone)} sat for ${name}`, detail: `${length}, ${day}`, backdrop }
-      : { title: `${lengthText(sat())}${everyone > 1 ? ', together' : ''}`, detail: day[0].toUpperCase() + day.slice(1), backdrop }), startsAt, '#dbe7e4');
+    // It doesn't give away how long the sit was before you have said how long it felt.
+    const detail = felt === null ? day : `${lengthText(sat())}, ${day}`;
+    savePicture(water.picture({
+      title: name ? `${peopleText(everyone)} sat for ${name}` : everyone > 1 ? `${peopleText(everyone)} sat together` : 'A quiet sit',
+      detail: detail[0].toUpperCase() + detail.slice(1), words: [...words].filter(([seat]) => water.seats().includes(seat)), backdrop,
+    }), startsAt, '#dbe7e4');
   });
   $('another').addEventListener('click', () => { location.href = location.pathname; });
+
+  // Who is here
+
+  // While you wait for the bell. Those who sat earlier have been told of before you took your seat.
+  function hereText(company) {
+    if (!sensing() || (echoing && !company)) return '';
+    if (echoes.size) return company ? 'The lines beside yours are the people who are here now and those who sat before you.' : 'The lines beside yours are people who sat before you, and each is a tone in the bell.';
+    if (company) return `Each line on the water is one of you${audio ? ', and so is each tone in the bell' : ''}.`;
+    return `Just you for now. When someone comes, you’ll ${audio ? 'hear a soft tone and ' : ''}see a line beside yours.`;
+  }
+  // The first thing to know when you open your eyes. That nobody else came can wait a little.
+  function satText() {
+    const count = kept && apart() ? 0 : others().length;
+    if (known && count) return `${ofYou(count + 1)} sat together`;
+    return linesText('You sat with');
+  }
+  // Sitting later is sitting with the lines of those who came before.
+  function linesText(begins) {
+    const lines = apart() ? (kept ? kept.people.length : water.seats().length) - 1 : 0;
+    return lines > 0 ? `${begins} ${lines === 1 ? 'someone’s line' : `${numberText(lines)} people’s lines`}` : '';
+  }
 
   // What is on the page right now
 
@@ -696,28 +787,31 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     const phase = kept ? 'over' : phaseAt({ startsAt, minutes }, now);
     const next = phase === 'arriving' ? (seated ? 'here' : 'arriving')
       : phase === 'sitting' ? (seated ? 'sitting' : dawn ? 'over' : 'begun')
-      : seated && mine !== null ? (felt === null ? 'asking' : 'telling') : 'over';
+      : seated && mine !== null ? after : 'over';
     if (phase === 'over' && seated && mine !== null && !sitters) {
       sitters = present;
       slept = document.hidden || !reached;
+      countIn();
       gather();
       if (!kept) relay.sat();
     }
     const until = untilText(startsAt - now);
     const ahead = startsAt - now > 900000;
+    const company = sensing() ? others().length : 0;
+    if (AFTER.includes(next)) known ||= Boolean(sensing());
     if (next === 'arriving') {
       write('heading', stoodUp ? 'You left quietly' : 'Your place is waiting');
       write('detail', dawn ? `${length} ${together}, each at your own sunrise. ${dawnText(until)}`
         : `${length} of quiet ${together}, everyone at home. It begins ${until === 'in a moment' ? until : `${until}, ${when()}`}.`);
     } else if (next === 'here') {
-      write('heading', 'You’re here');
+      write('heading', company ? `${ofYou(company + 1)} are here` : 'You’re here');
       write('detail', until === 'in a moment' ? 'The bell rings in a moment. Let your eyes close.' : `Settle in. The bell rings ${sunrise?.sun === 'rises' ? 'with the sunrise, ' : ''}${until}, ${when()}.`);
     } else if (next === 'sitting') {
       write('heading', 'Sitting');
       write('detail', withSea ? 'The silence will tell you when it ends.' : 'The bell will come back softly when it ends.');
     } else if (next === 'begun') {
       write('heading', stoodUp ? 'You left quietly' : 'The sit has begun');
-      write('detail', stoodUp ? 'The others are still sitting. Your place is here if you want it.' : `${length} of quiet ${together}. You can still join.`);
+      write('detail', stoodUp ? `${company ? 'The others are still sitting. ' : ''}Your place is here if you want it.` : `${length} of quiet ${together}. You can still join.`);
     } else if (next === 'asking') {
       write('heading', guess === null ? 'How long did that feel?' : lengthText(guess));
       write('detail', guess === null ? 'Draw a line as long as it felt.' : 'Draw it again if you like.');
@@ -725,13 +819,19 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       const before = echoes.size;
       const now = present.filter(seat => !echoes.has(seat)).length;
       write('heading', stoodUp ? 'You left quietly' : before ? `${peopleText(before)} sat here${name ? ` for ${name}` : ''}` : dawn ? 'Your dawn has passed' : 'This sit has ended');
-      write('detail', (dawn ? passedText() : '') + (before ? `Their ${before === 1 ? 'line is' : 'lines are'} still on the water. Sit the same ${minutes === 1 ? 'minute' : length}, and yours will come after ${before === 1 ? 'it' : 'them'}.`
+      write('detail', (dawn ? passedText() : '') + (before ? `Their ${before === 1 ? 'line is' : 'lines are'} still on the water. Sit the same ${minutes === 1 ? 'minute' : length}, and yours will come after ${before === 1 ? 'it' : 'them'}.${words.size ? ' What they wrote is there for you afterwards.' : ''}`
         : reached === null ? 'Looking for the lines of those who sat here.'
         : `${reached ? (dawn && dawnToday() ? 'No lines are on the water yet' : 'No lines are left on the water') : "You can't sense those who sat here right now"}, but you can still sit here for ${length}.`)
         + (now === 0 ? '' : now === 1 ? ` Someone is ${dawn ? '' : 'sitting '}here now.` : ` ${peopleText(now)} are ${dawn ? '' : 'sitting '}here now.`));
     }
+    // Nobody should have to wonder whether anyone is there.
+    if (next !== 'telling') write('with', next === 'arriving' && company ? (company === 1 ? 'Someone is here already.' : `${peopleText(company)} are here already.`) + (echoes.size ? '' : company === 1 ? ' Theirs is the line beside yours.' : ' Each is a line on the water.')
+      : next === 'begun' && company && !stoodUp ? (company === 1 ? 'Someone is sitting now.' : `${peopleText(company)} are sitting now, each a line on the water.`)
+      : '');
+    write('company', next !== 'sitting' || !sensing() ? '' : company ? `${ofYou(company + 1)} are sitting` : linesText('You’re sitting with') || 'Just you for now');
     // Whoever has sat before knows what this is.
-    write('what', !newcomer || stoodUp ? ''
+    write('what', next === 'here' ? hereText(company)
+      : !newcomer || stoodUp ? ''
       : next === 'arriving' ? 'One bell begins it, one bell ends it. In between, meditate or just be still. No app, no account.'
       : ['begun', 'over'].includes(next) ? 'Meditate or just be still, until one bell ends it. No app, no account.' : '');
     write('take-seat', next === 'over' ? (echoes.size ? 'Sit with them' : 'Sit here')
@@ -744,8 +844,8 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
         : next === 'arriving' && ahead && !dawn ? 'You can close this page now, and open the link again a few minutes before.'
         : next === 'here' && !audio ? 'Sound is unavailable in this browser. The sit will still begin and end on time.'
         : next === 'here' && ahead ? 'There’s still time. Open the link again a few minutes before, or keep this page open, with the sound on.'
-        : next === 'here' && sleeps ? 'Keep this page open, with the sound on. The light fades slowly, and your phone may go to sleep. Wake it or touch the water to see what is left, to change the sound or to leave.'
-        : next === 'here' ? 'Keep this page open, with the sound on. The light fades slowly. Touch the water to see what is left, to change the sound or to leave.' : '');
+        : next === 'here' && sleeps ? 'Keep this page open, with the sound on. The light fades slowly, and your phone may go to sleep. Wake it or touch the water to see who is here, to change the sound or to leave.'
+        : next === 'here' ? 'Keep this page open, with the sound on. The light fades slowly. Touch the water to see who is here, to change the sound or to leave.' : '');
     }
     $('remind').hidden = next !== 'arriving' || startsAt - now < 1800000;
     if (dawn) {
@@ -769,22 +869,29 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       $('find-note').hidden = tooLate;
     }
     // The river carries everyone's line past while they sit, and has carried it all by at the bell.
-    water.carry(['sitting', 'begun'].includes(next) ? Math.min(1, Math.max(0, (now - startsAt) / (ending - startsAt))) : ['asking', 'telling'].includes(next) ? 1 : 0);
+    water.carry(['sitting', 'begun'].includes(next) ? Math.min(1, Math.max(0, (now - startsAt) / (ending - startsAt))) : next === 'asking' ? 1 : 0);
     if (next === view) return;
     const before = view;
     view = next;
     show(view);
     if (echoing) $('share').hidden = true;
     renderSound();
-    if (['sitting', 'asking', 'telling'].includes(view) && !kept) write('note', '');
+    if (['sitting', ...AFTER].includes(view) && !kept) write('note', '');
     if (view === 'sitting') {
+      earlier = new Set(echoes.keys());
       if (before === 'begun') compose();
       relay.hold();
       // Once the page is dark there is nothing left to see, and the phone can go to sleep.
       setTimeout(() => { if (mayDarken()) mayRest(); }, 15000);
     }
     if (view === 'sitting') sky.begin(startsAt, ending, Boolean(dawn)); else sky.end();
-    if (view === 'asking') { $('night').classList.remove('stirred'); mayRest(); water.draw(null); }
+    if (view === 'telling') {
+      $('night').classList.remove('stirred');
+      if (!AFTER.includes(before)) { mayRest(); if (before) water.reunite(); }
+      water.meet();
+      gather();
+      tell();
+    }
     if (focus || before) $('heading').focus({ preventScroll: true });
     if (before) scrollTo({ top: 0 });
   }
@@ -800,12 +907,15 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     if (seated && audio?.state === 'running' && now < ending && Math.abs(drift() - anchor) > .35) compose();
     update();
   }
-  if (kept) {
-    $('word-form').hidden = true;
-    gather();
+  if (seated && !kept) {
+    relay.sit(token);
+    relay.sat();
+    // What didn't reach the others before is sent again, and what did is not repeated to them.
+    if (felt !== null && !late()) relay.felt(felt);
+    if (words.has(mine)) relay.word(words.get(mine));
   }
   const over = unfinished && endsAt({ startsAt: unfinished.startsAt, minutes });
-  if (!kept && over && clock() >= over && clock() < over + 21600000) {
+  if (!kept && !seated && over && clock() >= over && clock() < over + 21600000) {
     ({ startsAt, seatedAt } = unfinished);
     ending = over;
     echoing = startsAt > firstStart;
@@ -813,10 +923,14 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     takeSeat();
   }
   update();
-  if (kept) tell();
   setInterval(tick, 200);
 }
 
+// "Three of you", with you among them.
+function ofYou(count) {
+  const text = numberText(count);
+  return `${text[0].toUpperCase()}${text.slice(1)} of you`;
+}
 function weekday(time) {
   return new Intl.DateTimeFormat('en', { weekday: 'long' }).format(time);
 }

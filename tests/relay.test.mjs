@@ -61,6 +61,7 @@ function createSit() {
       now = until;
     },
     rows: () => database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().length ? database.prepare('SELECT * FROM sitters ORDER BY seat').all().map(row => ({ ...row })) : 'nothing',
+    words: () => database.prepare('SELECT * FROM words').all(),
     alarm: () => alarm,
   };
 }
@@ -77,10 +78,11 @@ const [ana, ben, eva] = [await seatedIn(sit), await seatedIn(sit), await seatedI
 await sit.leave(ben);
 sit.say(ana, { type: 'sat' });
 sit.say(ana, { type: 'felt', seconds: 900 });
-sit.say(ana, { type: 'word', word: 'rain' });
+sit.say(ana, { type: 'word', word: 'rain, then sun 🙏' });
+sit.say(ana, { type: 'word', word: 'again' });
+assert.deepEqual(eva.heard.filter(({ type }) => type === 'word'), [{ type: 'word', seat: 0, word: 'rain, then sun 🙏' }], 'A few words each, once');
 sit.say(eva, { type: 'sat' });
-assert.deepEqual(last(eva, 'echoes').echoes, [[0, 0], [2, 0]]);
-assert.ok(!JSON.stringify(sit.rows()).includes('rain'), 'Words are never kept');
+assert.deepEqual(last(eva, 'echoes').echoes, [[0, 0, 'rain, then sun 🙏'], [2, 0]], 'Whoever wakes later finds the words on their line');
 await sit.leave(ana);
 await sit.pass(3 * HOUR);
 assert.equal(sit.rows().length, 3, 'Nothing is forgotten while someone is still here');
@@ -95,7 +97,7 @@ assert.deepEqual(sit.rows(), [
 // Ten days later someone sits among them, in the seat of whoever left early.
 await sit.pass(10 * DAY);
 const lea = await seatedIn(sit);
-assert.deepEqual(lea.heard[0].echoes, [[0, 10], [2, 10]]);
+assert.deepEqual(lea.heard[0].echoes, [[0, 10, 'rain, then sun 🙏'], [2, 10]], 'and so does whoever comes later');
 assert.equal(last(lea, 'seat').seat, 1);
 assert.equal(last(lea, 'felt'), undefined);
 sit.say(lea, { type: 'felt', seconds: 1500 });
@@ -105,11 +107,12 @@ await sit.leave(lea);
 // Each line fades thirty days after its own day, and then the sit is forgotten altogether.
 await sit.pass(19 * DAY);
 const visitor = await sit.visit();
-assert.deepEqual(visitor.heard[0].echoes, [[0, 29], [1, 19], [2, 29]]);
+assert.deepEqual(visitor.heard[0].echoes, [[0, 29, 'rain, then sun 🙏'], [1, 19], [2, 29]]);
 await sit.leave(visitor);
 await sit.pass(1 * DAY);
 const nils = await sit.visit();
 assert.deepEqual(nils.heard[0].echoes, [[1, 20]], 'The first lines have faded and the later one has not');
+assert.deepEqual(sit.words(), [], 'and words go with their line');
 
 const quietSit = createSit();
 const only = await seatedIn(quietSit);
@@ -169,13 +172,14 @@ assert.equal(gone.rows(), 'nothing', 'and then it is forgotten like the rest');
 const crowded = createSit();
 for (let person = 0; person < 30; person += 1) {
   const socket = await seatedIn(crowded);
-  crowded.say(socket, { type: 'sat' });
+  crowded.say(socket, { type: 'word', word: 'here' });
   await crowded.leave(socket);
   if (person === 4) await crowded.pass(DAY);
 }
 const late = await seatedIn(crowded);
 assert.equal(last(late, 'seat').seat, 0);
 assert.equal(last(late, 'echoes').echoes.length, 29);
+assert.equal(crowded.words().length, 29, 'The words of the oldest line went with it');
 const rest = [];
 for (let person = 0; person < 29; person += 1) rest.push(await seatedIn(crowded));
 assert.equal(new Set([late, ...rest].map(socket => last(socket, 'seat').seat)).size, 30);

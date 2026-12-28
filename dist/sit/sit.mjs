@@ -1,11 +1,11 @@
 import { SEATS, voices, closing, greeting, strike } from './bell.mjs';
 import { createSea } from './sea.mjs';
 import { createHum } from './hum.mjs';
-import { createWater } from './water.mjs?5';
-import { createSky } from './sky.mjs?5';
+import { createWater } from './water.mjs?6';
+import { createSky } from './sky.mjs?6';
 import { STEPS, drawnLength, share } from '../water/measure.mjs';
 import { joinRelay } from './relay.mjs';
-import { receive } from './gift.mjs?5';
+import { receive } from './gift.mjs?6';
 import { ownDawn, keepDawn, dawnOn, dawnNow, journeyOf } from './dawn.mjs';
 import { makeSit, makeDawn, noonOn, toHash, fromHash, toGift, fromGift, isName, isWord, endsAt, phaseAt, untilText, lengthText, numberText, peopleText, feltRange, LINES_STAY } from './link.mjs';
 import { $, write, show, dayText, openSound, float, share as send, remind, savePicture } from './page.mjs';
@@ -282,16 +282,16 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       lastBell?.fade(.05);
       lastBell = null;
       if (withSea) {
-        sea ??= createSea(audio, room);
+        sea ??= createSea(audio, audio.destination);
         sea.gather(water.seats(), now < startsAt ? .5 : 5);
         sea.plan({ riseAt: onAudio(startsAt + 3000), riseFor, fallAt: onAudio(ending) - recede, fallFor: recede });
       } else {
         sea?.hush(2);
-        lastBell = strike(audio, room, closing(water.seats()), onAudio(ending), .05);
+        lastBell = strike(audio, room, closing(water.seats()), onAudio(ending));
       }
       // If your eyes are still closed well after the end, your own tone calls you softly.
       lateBell?.fade(.05);
-      lateBell = strike(audio, room, [greeting(mine)], onAudio(ending + 45000), .05);
+      lateBell = strike(audio, room, [greeting(mine)], onAudio(ending + 45000));
       (hum ??= createHum(audio)).last((ending + 45000 - now) / 1000);
     }
   }
@@ -302,7 +302,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
     const index = Math.max(0, order.indexOf(seat));
     const at = Math.max(audio.currentTime + .02, nextGreeting);
     nextGreeting = at + .13;
-    strike(audio, room, [greeting(seat, index ? voices(order)[index].pan : 0)], at, .03);
+    strike(audio, room, [greeting(seat, index ? voices(order)[index].pan : 0)], at);
   }
 
   function hush() {

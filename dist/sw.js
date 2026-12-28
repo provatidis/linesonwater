@@ -1,7 +1,7 @@
 // Lets the first page open without the internet, and leaves every other page alone. It always asks
 // for the newest version first, and only uses the copy kept in this browser when none comes. It
 // keeps the app's own files and nothing else.
-const KEPT = 'first-page-3';
+const KEPT = 'first-page-4';
 const FILES = [
   './', 'manifest.webmanifest', 'timer.mjs',
   'water/water.css', 'water/water.mjs', 'water/hours.mjs', 'water/measure.mjs', 'water/scene.mjs', 'water/river.mjs', 'water/light.mjs', 'water/sound.mjs',

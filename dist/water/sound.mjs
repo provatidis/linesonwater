@@ -23,7 +23,7 @@ export const ready = () => sound?.audio.state === 'running';
 
 const strikeAt = at => ({ at, ...strike(sound.audio, sound.room, BELL, at) });
 // A bell still to come is taken back, and one that is ringing fades away.
-const quiet = one => one?.fade(one.at > sound.audio.currentTime ? .05 : 1);
+const quiet = one => one?.fade(one.at > sound.audio.currentTime ? .05 : 2);
 
 // Lays the whole stay on the audio clock at once, so that it holds while the page is asleep.
 // `left` is in seconds, and endless when no time was chosen.
@@ -37,7 +37,7 @@ export function plan(left, { withSea, withBell }) {
   const ends = Number.isFinite(left);
   if (withBell && ends) bell = strikeAt(now + Math.max(.02, left));
   if (withSea) {
-    sea ??= createSea(sound.audio, sound.room);
+    sea ??= createSea(sound.audio, sound.audio.destination);
     sea.gather(FIVE, 1);
     const fallFor = Math.min(12, left * .2);
     sea.plan({ riseAt: now, riseFor: Math.min(10, left * .2), fallAt: now + (ends ? left - fallFor - 2 : 864000), fallFor });
@@ -66,7 +66,7 @@ export function arrive(late) {
 export function tasteBell() { if (ready()) { quiet(taste); taste = strikeAt(sound.audio.currentTime + .02); } }
 export function tasteSea() {
   if (!ready()) return;
-  sea ??= createSea(sound.audio, sound.room);
+  sea ??= createSea(sound.audio, sound.audio.destination);
   sea.gather(FIVE, .5);
   sea.listen();
 }

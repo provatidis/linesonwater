@@ -23,15 +23,40 @@ function createNoise(context) {
   return buffer;
 }
 
+// A short, soft room around the sea. It is small because it sounds for a whole sit, often on a
+// sleeping phone, and the hall of the bells would cost several times as much battery.
+function createShore(context, destination) {
+  const seconds = 3.2;
+  const length = Math.floor(context.sampleRate * seconds);
+  const impulse = context.createBuffer(2, length, context.sampleRate);
+  for (let channel = 0; channel < 2; channel += 1) {
+    const samples = impulse.getChannelData(channel);
+    let smooth = 0;
+    for (let i = 0; i < length; i += 1) {
+      smooth += ((Math.random() * 2 - 1) - smooth) * .35;
+      samples[i] = smooth * (1 - i / length) ** 3;
+    }
+  }
+  const input = context.createGain();
+  const reverb = context.createConvolver();
+  const wet = context.createGain();
+  reverb.buffer = impulse;
+  wet.gain.value = .3;
+  input.connect(destination);
+  input.connect(reverb).connect(wet).connect(destination);
+  return input;
+}
+
 // The sound under a sit. Each person is one slow wave, tuned to the tone they bring to the bell,
 // so the sea thins a little when somebody leaves and nobody is singled out.
 export function createSea(context, destination) {
   const all = context.createGain();
   const master = context.createGain();
   const taste = context.createGain();
+  const shore = createShore(context, destination);
   for (const way of [master, taste]) {
     way.gain.value = 0;
-    all.connect(way).connect(destination);
+    all.connect(way).connect(shore);
   }
   const noise = context.createBufferSource();
   noise.buffer = createNoise(context);

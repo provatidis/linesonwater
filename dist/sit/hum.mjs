@@ -4,7 +4,7 @@
 export function createHum(audio) {
   let tone = null;
   return {
-    // Goes on until a little after the bell, or until it is stopped when no time was chosen.
+    // Goes on until the bell has faded, or until it is stopped when no time was chosen.
     last(seconds) {
       if (!tone) {
         const own = tone = audio.createOscillator();
@@ -16,7 +16,7 @@ export function createHum(audio) {
         own.start();
         own.addEventListener('ended', () => { if (tone === own) tone = null; });
       }
-      tone.stop(audio.currentTime + (Number.isFinite(seconds) ? seconds + 30 : 864000));
+      tone.stop(audio.currentTime + (Number.isFinite(seconds) ? seconds + 45 : 864000));
     },
     stop() { tone?.stop(audio.currentTime + 1); },
   };

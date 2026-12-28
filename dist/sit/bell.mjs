@@ -1,3 +1,5 @@
+import { RATE, prepare } from './hall.mjs';
+
 export const SEATS = 30;
 
 // Everyone brings a small bronze bowl, and all the bowls belong to one very low note, so that any
@@ -77,7 +79,6 @@ export function voices(seats) {
   return all.map((tone, index) => ({
     ...tone,
     level: tone.level * scale,
-    felt: STRENGTH * .175 / Math.sqrt(seats.length),
     delay: index * step + (index ? Math.sin(index * 2.4) * step * .25 : 0),
     pan: index === 0 ? 0 : (index % 2 ? -1 : 1) * Math.min(.75, .15 + Math.ceil(index / 2) * .05),
   }));
@@ -86,124 +87,59 @@ export function voices(seats) {
 // The same bell from further away, for the end of a sit without the sea: half as strong, and
 // slower to open.
 export function closing(seats) {
-  return voices(seats).map(tone => ({ ...tone, level: tone.level * .5, felt: 0, slow: 2 }));
+  return voices(seats).map(tone => ({ ...tone, level: tone.level * .5, slow: 2 }));
 }
 
 // One person's bowl on its own, barely touched, for when they arrive.
 export function greeting(seat, pan = 0) {
   const tone = voice(seat);
   const parts = bowl(seat, 1).map(part => ({ ...part, ring: Math.min(5, part.ring) }));
-  return { ...tone, level: .03 + tone.level * .04, ring: 5, parts, felt: 0, slow: 1.5, delay: 0, pan };
+  return { ...tone, level: .03 + tone.level * .04, ring: 5, parts, slow: 1.5, delay: 0, pan };
 }
 
-// A quiet hall around the bowls. It answers slowly and darkens as it fades. Its noise is always the
-// same, because every other noise would favour other tones and make another bell.
+// Where the bells meet on their way out. The hall around them is already in their sound.
 export function createRoom(context, destination) {
-  const seconds = 5.5;
-  const rate = context.sampleRate;
-  const length = Math.floor(rate * seconds);
-  const darken = Math.exp(-.9 / rate);
-  const opening = Math.exp(-1 / (.045 * rate));
-  const fading = Math.exp(-7.5 / (seconds * rate));
-  const impulse = context.createBuffer(2, length, rate);
-  for (let channel = 0; channel < 2; channel += 1) {
-    const samples = impulse.getChannelData(channel);
-    let seed = 77 + channel * 1009;
-    let low = 0;
-    let lower = 0;
-    let energy = 0;
-    let bright = .32;
-    let shut = 1;
-    let level = 1;
-    for (let i = 0; i < length; i += 1) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      low += (seed / 2147483648 - 1 - low) * (bright + .03);
-      lower += (low - lower) * (bright + .13);
-      samples[i] = lower * (1 - shut) * level * Math.min(1, (length - i) / (rate * .4));
-      energy += samples[i] * samples[i];
-      bright *= darken;
-      shut *= opening;
-      level *= fading;
-    }
-    const share = 1 / Math.sqrt(energy);
-    for (let i = 0; i < length; i += 1) samples[i] *= share;
-  }
-  const input = context.createGain();
-  const reverb = context.createConvolver();
-  const wet = context.createGain();
-  reverb.normalize = false;
-  reverb.buffer = impulse;
-  wet.gain.value = .3;
-  input.connect(destination);
-  input.connect(reverb).connect(wet).connect(destination);
-  return input;
+  const room = context.createGain();
+  room.connect(destination);
+  return room;
 }
 
-// The touch of the felt on the bronze, a short breath of low noise.
-const touches = new WeakMap();
-function touch(context) {
-  if (!touches.has(context)) {
-    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * .16), context.sampleRate);
-    const samples = buffer.getChannelData(0);
-    let low = 0;
-    for (let i = 0; i < samples.length; i += 1) {
-      const time = i / context.sampleRate;
-      low += (Math.random() * 2 - 1 - low) * .06;
-      samples[i] = low * Math.sin(Math.min(1, time / .012) * Math.PI / 2) ** 2 * Math.exp(-time / .022);
-    }
-    touches.set(context, buffer);
-  }
-  return touches.get(context);
+// The last few bells, ready to ring again.
+const ready = new Map();
+async function bellOf(context, tones, needed) {
+  const key = JSON.stringify(tones);
+  const known = ready.get(key);
+  if (known) return known;
+  const sides = await prepare(tones, needed);
+  if (!sides) return null;
+  const buffer = context.createBuffer(2, sides[0].length, RATE);
+  sides.forEach((samples, side) => buffer.getChannelData(side).set(samples));
+  ready.set(key, buffer);
+  if (ready.size > 3) ready.delete(ready.keys().next().value);
+  return buffer;
 }
 
-// A strike never begins at an edge: it leaves silence slowly and slows down again at the top.
-const OPENING = Array.from({ length: 12 }, (_, i) => (i + 1) / 12).map(share => [share, Math.sin(share * Math.PI / 2) ** 2]);
-
-// Strikes each bowl after its own delay and returns a handle that can fade them early.
+// Prepares the bell at once and lets it ring at its time, or as soon as it is ready. Returns a
+// handle that can fade it early, or take it back.
 export function strike(context, destination, tones, at) {
-  const bus = context.createGain();
-  bus.connect(destination);
-  const sources = [];
-  for (const { level, pan, parts, felt = 0, slow = 1, delay = 0 } of tones) {
-    const start = at + delay;
-    let way = bus;
-    if (context.createStereoPanner) {
-      way = context.createStereoPanner();
-      way.pan.value = pan;
-      way.connect(bus);
-    }
-    for (const part of parts) {
-      const osc = context.createOscillator();
-      const gain = context.createGain();
-      const top = level * part.level;
-      const full = start + part.attack * slow;
-      osc.frequency.value = part.frequency;
-      gain.gain.setValueAtTime(0, start);
-      for (const [share, height] of OPENING) gain.gain.linearRampToValueAtTime(top * height, start + part.attack * slow * share);
-      gain.gain.exponentialRampToValueAtTime(top * .001, full + part.ring);
-      osc.connect(gain).connect(way);
-      osc.start(start);
-      osc.stop(full + part.ring);
-      sources.push(osc);
-    }
-    if (felt) {
-      const noise = context.createBufferSource();
-      const gain = context.createGain();
-      noise.buffer = touch(context);
-      gain.gain.value = felt;
-      noise.connect(gain).connect(way);
-      noise.start(start);
-      sources.push(noise);
-    }
-  }
+  const way = context.createGain();
+  way.connect(destination);
+  let source = null;
+  let wanted = true;
+  if (tones.length) bellOf(context, tones, () => wanted).then(buffer => {
+    if (!wanted || !buffer) return;
+    source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(way);
+    source.start(Math.max(at, context.currentTime));
+  });
   return {
     fade(seconds = .5) {
+      wanted = false;
       const now = context.currentTime;
-      bus.gain.setValueAtTime(1, now);
-      bus.gain.linearRampToValueAtTime(0, now + seconds);
-      for (const source of sources) {
-        try { source.stop(now + seconds + .05); } catch {}
-      }
+      way.gain.setValueAtTime(1, now);
+      way.gain.linearRampToValueAtTime(0, now + seconds);
+      source?.stop(now + seconds + .05);
     },
   };
 }

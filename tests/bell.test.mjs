@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { SEATS, STRENGTH, voice, voices, closing, greeting, spread } from '../dist/sit/bell.mjs';
+import { prepare } from '../dist/sit/hall.mjs';
 
 const seats = Array.from({ length: SEATS }, (_, seat) => seat);
 assert.equal(new Set(seats.map(seat => voice(seat).frequency)).size, SEATS, 'No two seats share exactly the same tone');
@@ -51,4 +52,22 @@ for (const seat of seats) {
   assert.equal(tone.frequency, voice(seat).frequency);
   assert.ok(strength([tone]) < STRENGTH * .6 && tone.parts.every(({ ring }) => ring <= 5));
 }
-console.log('Passed: one tone per seat, equal strength for any group, tones in turn over about a second, and paired voices.');
+// The bell is ready before it rings: from silence to silence, never too loud, and without a click,
+// which would show as a step far steeper than its highest tone can make.
+for (const tones of [voices([0]), voices([0, 1, 2, 3, 4]), voices(seats), closing([2, 0, 1]), [greeting(4)]]) {
+  const sides = await prepare(tones);
+  for (const side of sides) {
+    let loudest = 0;
+    let steepest = 0;
+    side.forEach((sample, i) => {
+      loudest = Math.max(loudest, Math.abs(sample));
+      steepest = Math.max(steepest, Math.abs(sample - 2 * (side[i - 1] ?? 0) + (side[i - 2] ?? 0)));
+    });
+    assert.ok(loudest > .005 && loudest < .45, `The loudest moment is ${loudest}`);
+    assert.ok(steepest < loudest * .25, `A step of ${steepest} beside ${loudest}`);
+    assert.ok(Math.abs(side[0]) < 1e-4 && Math.abs(side.at(-1)) < 1e-4);
+  }
+}
+// It stops working on a bell that nobody needs any more.
+assert.equal(await prepare(voices(seats), () => false), null);
+console.log('Passed: one bowl per seat, equal strength for any group, tones in turn over about a second, paired voices, and a bell without clicks.');

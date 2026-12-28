@@ -84,6 +84,7 @@ The checks cover the length and end of a stay, pause and resume, felt time, comi
 - `dist/sea/lines.mjs`: the lines in the sea, where each one lies and what it remembers
 - `dist/sit/`: the sit page. `sit.mjs` leads through every moment of a sit, `gift.mjs` shows one that was for you, `water.mjs` draws the people as lines, `sky.mjs` moves the light, and `look.css` adds to the first page's `water.css`
 - `dist/sit/bell.mjs`: the bell. Everyone brings a small bronze bowl, whose tones the browser makes itself; the first page rings five of them
+- `dist/sit/hall.mjs`: works out the whole bell, with the hall around it, before it rings, so that a phone doesn't fall behind and crackle
 - `dist/sit/hum.mjs`: a tone too low and quiet to hear, played while a bell is still to come on the first page or in a sit, because phones put silent pages to sleep when the screen is dark
 - `tests/timer.test.mjs`: checks of a stay, from beginning to end
 - `tests/sea.test.mjs`: checks of the lines in the sea and their words

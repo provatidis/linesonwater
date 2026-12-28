@@ -23,7 +23,8 @@ export async function openSound() {
     // Lets an iPhone play the bell even when its silent switch is on.
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
     if (!sound) {
-      const audio = new Audio();
+      // More sound in store, so that a busy or sleeping phone doesn't let it crackle.
+      const audio = new Audio({ latencyHint: 'playback' });
       sound = { audio, room: createRoom(audio, audio.destination) };
     }
     await sound.audio.resume();

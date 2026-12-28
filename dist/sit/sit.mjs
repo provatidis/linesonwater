@@ -184,6 +184,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
   // The lines left by everyone who has sat here, with their age in days.
   let echoes = new Map();
   let echoing = false;
+  const newcomer = !pastSits().length;
   const cameLater = () => startsAt > firstStart;
   const clock = () => Date.now() + clockOffset;
   const journey = dawn ? journeyOf(dawn) : null;
@@ -493,9 +494,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
 
   for (const button of [$('share'), $('share-again')]) {
     button.addEventListener('click', () => send({
-      title: name ? `Sit for ${name}` : 'Sit together',
-      text: passing() ? `${length} ${together}, each of us at our own sunrise, on ${dayText(noonOn(dawn))}.`
-        : !missed() ? `${length} ${together}, ${when()}.` : `${length} ${together}, whenever you like. The lines of those who sat are still there.`,
+      title: name ? `Sit for ${name}` : 'Sit quietly together',
+      // It has to answer "what is that?" for someone who has never been here.
+      text: `${passing() ? `Let’s sit quietly ${together}, ${length}, each of us at our own sunrise, on ${dayText(noonOn(dawn))}. One bell to begin and one to end.`
+        : !missed() ? `Let’s sit quietly ${together}, ${length}, ${isToday() ? 'today ' : ''}${when()}. Everyone at home, one bell to begin and one to end.`
+        : `${length} of quiet ${together}, whenever you like. The lines of those who sat are still there.`} No app, no account.`,
       url: page + location.hash,
     }, button));
   }
@@ -681,11 +684,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
 
   // What is on the page right now
 
+  const isToday = () => new Date(startsAt).toDateString() === new Date().toDateString();
   function when() {
     const date = new Date(startsAt);
-    const today = date.toDateString() === new Date().toDateString();
     const time = timeText(startsAt);
-    return today ? `at ${time}` : `${new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(date)} at ${time}`;
+    return isToday() ? `at ${time}` : `${new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(date)} at ${time}`;
   }
 
   function update(focus = false) {
@@ -701,10 +704,11 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       if (!kept) relay.sat();
     }
     const until = untilText(startsAt - now);
+    const ahead = startsAt - now > 900000;
     if (next === 'arriving') {
       write('heading', stoodUp ? 'You left quietly' : 'Your place is waiting');
       write('detail', dawn ? `${length} ${together}, each at your own sunrise. ${dawnText(until)}`
-        : `${length} ${together}, ${until === 'in a moment' ? 'beginning in a moment' : `beginning ${until}, ${when()}`}.`);
+        : `${length} of quiet ${together}, everyone at home. It begins ${until === 'in a moment' ? until : `${until}, ${when()}`}.`);
     } else if (next === 'here') {
       write('heading', 'You’re here');
       write('detail', until === 'in a moment' ? 'The bell rings in a moment. Let your eyes close.' : `Settle in. The bell rings ${sunrise?.sun === 'rises' ? 'with the sunrise, ' : ''}${until}, ${when()}.`);
@@ -713,7 +717,7 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       write('detail', withSea ? 'The silence will tell you when it ends.' : 'The bell will come back softly when it ends.');
     } else if (next === 'begun') {
       write('heading', stoodUp ? 'You left quietly' : 'The sit has begun');
-      write('detail', stoodUp ? 'The others are still sitting. Your place is here if you want it.' : `${name ? `This one is for ${name}. ` : ''}You can still join, quietly.`);
+      write('detail', stoodUp ? 'The others are still sitting. Your place is here if you want it.' : `${length} of quiet ${together}. You can still join.`);
     } else if (next === 'asking') {
       write('heading', guess === null ? 'How long did that feel?' : lengthText(guess));
       write('detail', guess === null ? 'Draw a line as long as it felt.' : 'Draw it again if you like.');
@@ -726,6 +730,10 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
         : `${reached ? (dawn && dawnToday() ? 'No lines are on the water yet' : 'No lines are left on the water') : "You can't sense those who sat here right now"}, but you can still sit here for ${length}.`)
         + (now === 0 ? '' : now === 1 ? ` Someone is ${dawn ? '' : 'sitting '}here now.` : ` ${peopleText(now)} are ${dawn ? '' : 'sitting '}here now.`));
     }
+    // Whoever has sat before knows what this is.
+    write('what', !newcomer || stoodUp ? ''
+      : next === 'arriving' ? 'One bell begins it, one bell ends it. In between, meditate or just be still. No app, no account.'
+      : ['begun', 'over'].includes(next) ? 'Meditate or just be still, until one bell ends it. No app, no account.' : '');
     write('take-seat', next === 'over' ? (echoes.size ? 'Sit with them' : 'Sit here')
       : next === 'begun' ? (stoodUp ? 'Come back quietly' : 'Join quietly') : 'Take your seat');
     $('take-seat').disabled = full;
@@ -733,7 +741,9 @@ function attend({ id, startsAt: start, dawn, minutes, name }) {
       write('note', full ? 'Every place in this sit is taken.'
         : next === 'over' ? ''
         : reached === false ? "You can't sense the others right now. The sit still begins on time."
+        : next === 'arriving' && ahead && !dawn ? 'You can close this page now, and open the link again a few minutes before.'
         : next === 'here' && !audio ? 'Sound is unavailable in this browser. The sit will still begin and end on time.'
+        : next === 'here' && ahead ? 'There’s still time. Open the link again a few minutes before, or keep this page open, with the sound on.'
         : next === 'here' && sleeps ? 'Keep this page open, with the sound on. The light fades slowly, and your phone may go to sleep. Wake it or touch the water to see what is left, to change the sound or to leave.'
         : next === 'here' ? 'Keep this page open, with the sound on. The light fades slowly. Touch the water to see what is left, to change the sound or to leave.' : '');
     }
